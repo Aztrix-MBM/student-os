@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Compass, Server, BarChart2, Cpu, Globe, ChevronRight, CheckCircle2 } from 'lucide-react';
+import { Server, BarChart2, Cpu, Globe, ChevronRight, CheckCircle2 } from 'lucide-react';
 import { CareerPath } from '../types';
 
 interface CareerViewProps {
@@ -8,6 +8,7 @@ interface CareerViewProps {
 
 export const CareerView: React.FC<CareerViewProps> = ({ careerPaths }) => {
   const [activeTab, setActiveTab] = useState<'recommended' | 'skills' | 'roadmap' | 'opportunities'>('recommended');
+  const [expandedPathId, setExpandedPathId] = useState<string | null>(null);
 
   const getRoleIcon = (title: string) => {
     if (title.includes('Backend')) return <Server size={22} />;
@@ -90,14 +91,13 @@ export const CareerView: React.FC<CareerViewProps> = ({ careerPaths }) => {
               style={{
                 padding: '24px 28px',
                 display: 'flex',
-                flexWrap: 'wrap',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: '20px',
+                flexDirection: 'column',
+                gap: '16px',
                 cursor: 'pointer',
               }}
-              onClick={() => alert(`Roadmap for ${path.title}: Core curriculum matches ${path.matchPct}%.`)}
+              onClick={() => setExpandedPathId(expandedPathId === path.id ? null : path.id)}
             >
+              <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '20px', width: '100%' }}>
               {/* Left: Icon & Details */}
               <div style={{ display: 'flex', alignItems: 'center', gap: '18px', flex: 1, minWidth: '280px' }}>
                 <div
@@ -181,11 +181,36 @@ export const CareerView: React.FC<CareerViewProps> = ({ careerPaths }) => {
                     alignItems: 'center',
                     justifyContent: 'center',
                     color: 'var(--text-muted)',
+                    transform: expandedPathId === path.id ? 'rotate(90deg)' : 'none',
+                    transition: 'transform 0.2s ease',
                   }}
                 >
                   <ChevronRight size={18} />
                 </div>
               </div>
+              </div>
+
+              {expandedPathId === path.id && (
+                <div
+                  className="clay-recessed"
+                  style={{
+                    padding: '12px 16px',
+                    borderRadius: '14px',
+                    fontSize: '12px',
+                    color: 'var(--text-secondary)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '10px',
+                    flexWrap: 'wrap',
+                  }}
+                >
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontWeight: 600 }}>
+                    <CheckCircle2 size={14} color="#179354" />
+                    Core curriculum matches {path.matchPct}% — Focus on {path.skills.join(', ')}.
+                  </span>
+                </div>
+              )}
             </div>
           );
         })}

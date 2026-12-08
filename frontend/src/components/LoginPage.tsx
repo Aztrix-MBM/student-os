@@ -14,11 +14,13 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onNavigate, onLoginSuccess
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [infoMessage, setInfoMessage] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage(null);
+    setInfoMessage(null);
     setIsSubmitting(true);
 
     const result = await loginUser(email.trim(), password);
@@ -102,6 +104,28 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onNavigate, onLoginSuccess
           </div>
         )}
 
+        {infoMessage && (
+          <div
+            className="clay-card-flat"
+            style={{
+              padding: '12px 16px',
+              borderRadius: '14px',
+              backgroundColor: 'var(--sky-bg)',
+              borderColor: 'var(--sky-border)',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '10px',
+              marginBottom: '18px',
+              textAlign: 'left',
+            }}
+          >
+            <AlertCircle size={18} color="var(--sky-text)" />
+            <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--sky-text)' }}>
+              {infoMessage}
+            </span>
+          </div>
+        )}
+
         <form onSubmit={handleSubmit} style={{ textAlign: 'left', display: 'flex', flexDirection: 'column', gap: '16px' }}>
           <div>
             <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '6px' }}>
@@ -166,12 +190,26 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onNavigate, onLoginSuccess
               />
               Remember me
             </label>
-            <span
-              onClick={() => alert('Password reset instructions will be sent to your email.')}
-              style={{ color: '#2A79E2', fontWeight: 600, cursor: 'pointer' }}
+            <button
+              type="button"
+              onClick={() => {
+                setErrorMessage(null);
+                setInfoMessage(
+                  'Self-service password reset email is not configured yet. Please contact your Student OS workspace admin or create a new account.'
+                );
+              }}
+              style={{
+                color: '#2A79E2',
+                fontWeight: 600,
+                cursor: 'pointer',
+                background: 'none',
+                border: 'none',
+                padding: 0,
+                fontSize: '13px',
+              }}
             >
               Forgot password?
-            </span>
+            </button>
           </div>
 
           <button

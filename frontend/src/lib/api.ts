@@ -112,7 +112,7 @@ export async function registerUser(
     }
 
     return { ok: true, user: data?.user };
-  } catch (err: any) {
+  } catch {
     const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
     return {
       ok: false,
@@ -157,7 +157,7 @@ export async function loginUser(
     }
 
     return { ok: true, user: data?.user };
-  } catch (err: any) {
+  } catch {
     const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
     return {
       ok: false,
@@ -1129,5 +1129,6 @@ export async function getMyPayments(): Promise<{ ok: boolean; data?: PaymentReco
     return { ok: false, error: err.message || 'Network error fetching payments.' };
   }
 }
+
 
 

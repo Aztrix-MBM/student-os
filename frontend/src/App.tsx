@@ -1,11 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { ScreenView, Subject, TaskItem, ScheduleItem, TopicItem, TopicLevel, UserProfile } from './types';
-import {
-  initialSubjects,
-  initialTasks,
-  initialSchedule,
-  initialTopicsDS,
-} from './data/mockData';
+import { initialTopicsDS } from './data/mockData';
 import { Sidebar } from './components/Sidebar';
 import { Navbar } from './components/Navbar';
 import { LoginPage } from './components/LoginPage';
@@ -111,9 +106,7 @@ const updateSubjectProgressInList = (
   return currentSubs.map((s) => {
     const isMatch =
       s.id === targetSubjectId ||
-      (!targetSubjectId && s.name.toLowerCase().includes('data structure')) ||
-      (s.name.toLowerCase().includes('data structure') &&
-        topics.some((t) => t.unitName && t.unitName.toLowerCase().includes('linear')));
+      (!targetSubjectId && s.name.toLowerCase().includes('data structure'));
 
     if (isMatch) {
       return {
@@ -288,10 +281,11 @@ export const App: React.FC = () => {
       ).length;
 
       const formattedSubs: Subject[] = apiSubs.map((s) => {
-        const isDS = s.name.toLowerCase().includes('data structure');
-        const progress = isDS ? dsReadiness.readinessPct : (s.progress ?? 0);
-        const completedTopics = isDS ? dsCompleted : (s.completed_topics ?? 0);
-        const totalTopics = isDS ? initialEnrichedTopics.length : (s.topics_count || 15);
+        const useFallbackTopics =
+          s.name.toLowerCase().includes('data structure') && (s.topics_count || 0) === 0;
+        const progress = useFallbackTopics ? dsReadiness.readinessPct : (s.progress ?? 0);
+        const completedTopics = useFallbackTopics ? dsCompleted : (s.completed_topics ?? 0);
+        const totalTopics = useFallbackTopics ? initialEnrichedTopics.length : (s.topics_count || 15);
 
         return {
           id: s.id,
@@ -421,6 +415,21 @@ export const App: React.FC = () => {
       if (apiTask) {
         setTasks((prev) => prev.map((t) => (t.id === tempId ? { ...t, id: apiTask.id } : t)));
       }
+    }
+  };
+
+  const handleDeleteSubject = async (subjectId: string) => {
+    const remaining = subjects.filter((s) => s.id !== subjectId);
+    setSubjects(remaining);
+
+    if (selectedSubjectId === subjectId) {
+      const nextId = remaining.length > 0 ? remaining[0].id : '';
+      setSelectedSubjectId(nextId);
+      await loadSubjectTopics(nextId, remaining);
+    }
+
+    if (currentUser && !subjectId.startsWith('sub_local_')) {
+      await deleteSubject(subjectId);
     }
   };
 
@@ -588,7 +597,7 @@ export const App: React.FC = () => {
       }
     }
 
-    // 2. Refresh subjects list from database
+      // 2. Refresh subjects list from database
     try {
       const apiSubs = await fetchSubjects();
       setSubjects(
@@ -596,8 +605,8 @@ export const App: React.FC = () => {
           id: s.id,
           name: s.name,
           code: s.code,
-          progress: 20,
-          completedTopics: 0,
+          progress: s.progress ?? 0,
+          completedTopics: s.completed_topics ?? 0,
           totalTopics: s.topics_count || topicsCount,
           semester: s.semester || 'current',
           iconType: 'chip',
@@ -609,7 +618,7 @@ export const App: React.FC = () => {
         id: subjectId || `sub_${Date.now()}`,
         name,
         code,
-        progress: 20,
+        progress: 0,
         completedTopics: 0,
         totalTopics: topicsCount,
         semester: 'current',
@@ -708,9 +717,6 @@ export const App: React.FC = () => {
     dailyStudyMinutes: currentUser?.daily_study_minutes || profileOverrides.dailyStudyMinutes || 180,
   };
 
-  // If not authenticated and not explicitly on signup, display login
-  const isAuthView = currentView === 'login' || currentView === 'signup';
-
   return (
     <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
       {/* Unauthenticated Auth Views */}
@@ -769,6 +775,15 @@ export const App: React.FC = () => {
               onLogout={handleLogout}
               onOpenSettings={() => setIsSettingsOpen(true)}
               userName={activeUserProfile.name}
+              subjects={subjects}
+              topics={topicsDS}
+              exams={exams}
+              tasks={tasks}
+              onSelectSubjectForReadiness={(subId) => {
+                setSelectedSubjectId(subId);
+                setSelectedExamId('all');
+                loadSubjectTopics(subId);
+              }}
             />
 
             {/* View Dispatcher */}
@@ -795,6 +810,7 @@ export const App: React.FC = () => {
                   setSelectedExamId('all');
                   loadSubjectTopics(subId);
                 }}
+                onDeleteSubject={handleDeleteSubject}
               />
             )}
 
@@ -877,6 +893,7 @@ export const App: React.FC = () => {
         onSaveProfile={handleSaveProfile}
         onLogout={handleLogout}
         onOpenPrivacy={() => setIsPrivacyOpen(true)}
+        onOpenExamPass={() => setIsExamPassOpen(true)}
         onAccountDeleted={() => {
           setCurrentUser(null);
           setSubjects([]);
@@ -885,6 +902,12 @@ export const App: React.FC = () => {
           setTopicsDS([]);
           setCurrentView('dashboard');
         }}
+      />
+
+      <ExamPassModal
+        isOpen={isExamPassOpen}
+        onClose={() => setIsExamPassOpen(false)}
+        isPro={isProUser}
       />
 
       {/* Mobile / Tablet Responsive Navigation Drawer */}

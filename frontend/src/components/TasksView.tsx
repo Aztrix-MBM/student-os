@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Plus, Check, Calendar, Trash2, MoreVertical, Clock } from 'lucide-react';
+import { Plus, Check, Calendar, Trash2 } from 'lucide-react';
 import { TaskItem, TaskStatus, Priority } from '../types';
 
 interface TasksViewProps {

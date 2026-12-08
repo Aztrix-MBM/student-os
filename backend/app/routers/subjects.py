@@ -1,12 +1,14 @@
-from typing import List
+from typing import List, Dict
 from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 from sqlalchemy import select, desc
 from app.database import get_db
 from app.models.user import User
-from app.models.academic import Subject, Unit, Topic, Exam
+from app.models.academic import Subject, Unit, Topic
 from app.models.learning import TopicReview
+from app.engine.readiness import calculate_readiness
+from app.engine.retention import INITIAL_STABILITY
 from app.schemas.academic import (
     SubjectCreate,
     SubjectUpdate,
@@ -60,27 +62,96 @@ def _build_topic_response_with_review(
     )
 
 
+def _compute_subject_progress(
+    sub: Subject, latest_reviews: Dict[str, TopicReview]
+) -> tuple[int, int]:
+    """Compute (progress_pct, completed_topics) from latest topic reviews using the readiness engine."""
+    total_topics = len(sub.topics)
+    if total_topics == 0:
+        return 0, 0
+
+    now = _utc_now()
+    engine_inputs = []
+    completed_topics = 0
+
+    for t in sub.topics:
+        rev = latest_reviews.get(t.id)
+        if rev:
+            r_time = rev.reviewed_at
+            if r_time.tzinfo is None:
+                r_time = r_time.replace(tzinfo=timezone.utc)
+            days_since = max(0.0, (now - r_time).total_seconds() / 86400.0)
+            stability = rev.stability_days
+            self_level = rev.self_level
+            quiz_score = rev.quiz_score
+            rating = rev.rating
+            lvl = (self_level or "").lower()
+            if lvl in ("strong", "okay") or (not lvl and (rating or "").lower() in ("easy", "good")):
+                completed_topics += 1
+        else:
+            days_since = None
+            stability = INITIAL_STABILITY
+            self_level = None
+            quiz_score = None
+            rating = None
+
+        engine_inputs.append({
+            "id": t.id,
+            "title": t.name,
+            "importance": t.importance,
+            "days_since_review": days_since,
+            "stability": stability,
+            "self_level": self_level,
+            "quiz_score": quiz_score,
+            "latest_rating": rating,
+        })
+
+    readiness = calculate_readiness(engine_inputs, exam_weight=1.0)
+    return round(readiness["readiness_pct"]), completed_topics
+
+
+def _fetch_latest_reviews_for_topics(
+    db: Session, user_id: str, topic_ids: List[str]
+) -> Dict[str, TopicReview]:
+    """Bulk-fetch the newest TopicReview per topic_id to eliminate N+1 queries."""
+    if not topic_ids:
+        return {}
+    all_reviews = (
+        db.execute(
+            select(TopicReview)
+            .where(
+                TopicReview.topic_id.in_(topic_ids),
+                TopicReview.user_id == user_id,
+            )
+            .order_by(desc(TopicReview.reviewed_at))
+        )
+        .scalars()
+        .all()
+    )
+    latest: Dict[str, TopicReview] = {}
+    for rev in all_reviews:
+        if rev.topic_id not in latest:
+            latest[rev.topic_id] = rev
+    return latest
+
+
 def _map_subject_response(
-    sub: Subject, db: Session | None = None, user_id: str | None = None
+    sub: Subject,
+    db: Session | None = None,
+    user_id: str | None = None,
+    latest_reviews: Dict[str, TopicReview] | None = None,
 ) -> SubjectResponse:
+    total_topics = len(sub.topics)
     progress = 0
     completed_topics = 0
-    total_topics = len(sub.topics)
 
-    if db and user_id and total_topics > 0:
-        topic_ids = [t.id for t in sub.topics]
-        reviewed_topic_ids = set(
-            db.scalars(
-                select(TopicReview.topic_id)
-                .where(
-                    TopicReview.topic_id.in_(topic_ids),
-                    TopicReview.user_id == user_id,
-                )
-                .distinct()
-            ).all()
-        )
-        completed_topics = len(reviewed_topic_ids)
-        progress = round((completed_topics / total_topics) * 100)
+    if total_topics > 0:
+        if latest_reviews is None and db and user_id:
+            latest_reviews = _fetch_latest_reviews_for_topics(
+                db, user_id, [t.id for t in sub.topics]
+            )
+        if latest_reviews is not None:
+            progress, completed_topics = _compute_subject_progress(sub, latest_reviews)
 
     return SubjectResponse(
         id=sub.id,
@@ -111,7 +182,9 @@ def get_user_subjects(
         .order_by(Subject.created_at.desc())
         .all()
     )
-    return [_map_subject_response(s, db=db, user_id=current_user.id) for s in subjects]
+    all_topic_ids = [t.id for s in subjects for t in s.topics]
+    latest_reviews = _fetch_latest_reviews_for_topics(db, current_user.id, all_topic_ids)
+    return [_map_subject_response(s, latest_reviews=latest_reviews) for s in subjects]
 
 
 @router.post("", response_model=SubjectResponse, status_code=status.HTTP_201_CREATED)
@@ -155,23 +228,7 @@ def get_subject_detail(
 
     # Bulk-fetch latest reviews for all topics in this subject to avoid N+1 queries
     topic_ids = [t.id for t in subject.topics]
-    latest_reviews: dict = {}
-    if topic_ids:
-        all_reviews = (
-            db.execute(
-                select(TopicReview)
-                .where(
-                    TopicReview.topic_id.in_(topic_ids),
-                    TopicReview.user_id == current_user.id,
-                )
-                .order_by(desc(TopicReview.reviewed_at))
-            )
-            .scalars()
-            .all()
-        )
-        for rev in all_reviews:
-            if rev.topic_id not in latest_reviews:
-                latest_reviews[rev.topic_id] = rev
+    latest_reviews = _fetch_latest_reviews_for_topics(db, current_user.id, topic_ids)
 
     # Convert units with nested topics (enriched with review snapshots)
     unit_responses = []
@@ -191,9 +248,8 @@ def get_subject_detail(
             )
         )
 
-    completed_topics = len(latest_reviews)
+    progress, completed_topics = _compute_subject_progress(subject, latest_reviews)
     total_topics = len(subject.topics)
-    progress = round((completed_topics / total_topics) * 100) if total_topics > 0 else 0
 
     return SubjectDetailResponse(
         id=subject.id,

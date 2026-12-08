@@ -24,13 +24,18 @@ export const AddTaskModal: React.FC<AddTaskModalProps> = ({
   subjectNames,
 }) => {
   const [title, setTitle] = useState('');
-  const [subjectName, setSubjectName] = useState(subjectNames[0] || 'Data Structures');
+  const [subjectName, setSubjectName] = useState(subjectNames[0] || 'General Academic');
   const [priority, setPriority] = useState<Priority>('medium');
   const [dueDate, setDueDate] = useState<string>(() => getLocalTodayIso());
   const [estimatedMinutes, setEstimatedMinutes] = useState(45);
   const dateInputRef = useRef<HTMLInputElement>(null);
 
   if (!isOpen) return null;
+
+  const effectiveSubjectName =
+    subjectNames.includes(subjectName) || subjectName === 'General Academic'
+      ? subjectName
+      : subjectNames[0] || 'General Academic';
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -46,7 +51,7 @@ export const AddTaskModal: React.FC<AddTaskModalProps> = ({
 
     onAddTask({
       title,
-      subjectName,
+      subjectName: effectiveSubjectName,
       priority,
       dueDate: formattedDueDate,
       status: 'todo',
@@ -122,7 +127,7 @@ export const AddTaskModal: React.FC<AddTaskModalProps> = ({
               Related Subject
             </label>
             <select
-              value={subjectName}
+              value={effectiveSubjectName}
               onChange={(e) => setSubjectName(e.target.value)}
               className="clay-input"
             >

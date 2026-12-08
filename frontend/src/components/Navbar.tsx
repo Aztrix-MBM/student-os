@@ -1,7 +1,7 @@
-import React, { useState, useEffect } from 'react';
-import { Search, Moon, Sun, Menu, LogOut, Flame, Download, Shield } from 'lucide-react';
-import { ScreenView } from '../types';
-import { checkBackendHealth, HealthCheckData, fetchStreak, ApiStreak } from '../lib/api';
+import React, { useState, useEffect, useRef } from 'react';
+import { Search, Moon, Sun, Menu, LogOut, Flame, Download, Shield, BookOpen, CheckSquare, Calendar, Layers } from 'lucide-react';
+import { ScreenView, Subject, TopicItem, TaskItem } from '../types';
+import { checkBackendHealth, HealthCheckData, fetchStreak, ApiStreak, ApiExam } from '../lib/api';
 import { usePWAInstall } from '../lib/pwa';
 
 interface NavbarProps {
@@ -13,10 +13,14 @@ interface NavbarProps {
   onLogout?: () => void;
   onOpenSettings?: () => void;
   userName?: string;
+  subjects?: Subject[];
+  topics?: TopicItem[];
+  exams?: ApiExam[];
+  tasks?: TaskItem[];
+  onSelectSubjectForReadiness?: (subjectId: string) => void;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
-  currentView,
   onNavigate,
   isDarkMode,
   onToggleDarkMode,
@@ -24,7 +28,41 @@ export const Navbar: React.FC<NavbarProps> = ({
   onLogout,
   onOpenSettings,
   userName,
+  subjects = [],
+  topics = [],
+  exams = [],
+  tasks = [],
+  onSelectSubjectForReadiness,
 }) => {
+  const [searchQuery, setSearchQuery] = useState('');
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const searchWrapperRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const handleOutside = (e: MouseEvent) => {
+      if (searchWrapperRef.current && !searchWrapperRef.current.contains(e.target as Node)) {
+        setIsSearchOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, []);
+
+  const q = searchQuery.trim().toLowerCase();
+  const matchedSubjects = q
+    ? subjects.filter((s) => s.name.toLowerCase().includes(q) || s.code.toLowerCase().includes(q)).slice(0, 4)
+    : [];
+  const matchedTopics = q
+    ? topics.filter((t) => t.name.toLowerCase().includes(q) || t.unitName.toLowerCase().includes(q)).slice(0, 4)
+    : [];
+  const matchedExams = q
+    ? exams.filter((ex) => ex.title.toLowerCase().includes(q) || (ex.subject_name || '').toLowerCase().includes(q)).slice(0, 3)
+    : [];
+  const matchedTasks = q
+    ? tasks.filter((t) => t.title.toLowerCase().includes(q) || (t.subjectName || '').toLowerCase().includes(q)).slice(0, 3)
+    : [];
+  const hasSearchResults =
+    matchedSubjects.length > 0 || matchedTopics.length > 0 || matchedExams.length > 0 || matchedTasks.length > 0;
   const [backendHealth, setBackendHealth] = useState<{
     checked: boolean;
     ok: boolean;
@@ -103,7 +141,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           <Menu size={18} style={{ display: 'block', margin: 'auto' }} />
         </button>
 
-        <div style={{ position: 'relative', width: '100%', minWidth: 0 }}>
+        <div ref={searchWrapperRef} style={{ position: 'relative', width: '100%', minWidth: 0 }}>
           <Search
             size={16}
             style={{
@@ -117,6 +155,17 @@ export const Navbar: React.FC<NavbarProps> = ({
           />
           <input
             type="text"
+            value={searchQuery}
+            onFocus={() => setIsSearchOpen(true)}
+            onChange={(e) => {
+              setSearchQuery(e.target.value);
+              setIsSearchOpen(true);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') {
+                setIsSearchOpen(false);
+              }
+            }}
             placeholder="Search subjects, topics, exams..."
             className="clay-input search-bar-input"
             style={{
@@ -126,6 +175,160 @@ export const Navbar: React.FC<NavbarProps> = ({
               paddingRight: '16px',
             }}
           />
+
+          {isSearchOpen && q.length > 0 && (
+            <div
+              className="clay-card"
+              style={{
+                position: 'absolute',
+                top: 'calc(100% + 8px)',
+                left: 0,
+                right: 0,
+                padding: '10px',
+                borderRadius: '18px',
+                zIndex: 60,
+                maxHeight: '340px',
+                overflowY: 'auto',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '4px',
+              }}
+            >
+              {!hasSearchResults ? (
+                <div style={{ padding: '12px', fontSize: '12px', color: 'var(--text-muted)', textAlign: 'center' }}>
+                  No subjects, topics, exams, or tasks matching "{searchQuery}"
+                </div>
+              ) : (
+                <>
+                  {matchedSubjects.map((sub) => (
+                    <button
+                      key={`sub_${sub.id}`}
+                      type="button"
+                      onClick={() => {
+                        onSelectSubjectForReadiness?.(sub.id);
+                        onNavigate('readiness');
+                        setIsSearchOpen(false);
+                        setSearchQuery('');
+                      }}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: '10px',
+                        padding: '8px 10px',
+                        borderRadius: '10px',
+                        border: 'none',
+                        background: 'transparent',
+                        cursor: 'pointer',
+                        textAlign: 'left',
+                        color: 'var(--text-primary)',
+                      }}
+                    >
+                      <span style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px', fontWeight: 700 }}>
+                        <BookOpen size={14} color="var(--sky-text)" />
+                        {sub.name}
+                      </span>
+                      <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Subject • {sub.code}</span>
+                    </button>
+                  ))}
+
+                  {matchedTopics.map((top) => (
+                    <button
+                      key={`top_${top.id}`}
+                      type="button"
+                      onClick={() => {
+                        onNavigate('readiness');
+                        setIsSearchOpen(false);
+                        setSearchQuery('');
+                      }}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: '10px',
+                        padding: '8px 10px',
+                        borderRadius: '10px',
+                        border: 'none',
+                        background: 'transparent',
+                        cursor: 'pointer',
+                        textAlign: 'left',
+                        color: 'var(--text-primary)',
+                      }}
+                    >
+                      <span style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px', fontWeight: 600 }}>
+                        <Layers size={14} color="var(--lavender-text)" />
+                        {top.name}
+                      </span>
+                      <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Topic</span>
+                    </button>
+                  ))}
+
+                  {matchedExams.map((ex) => (
+                    <button
+                      key={`ex_${ex.id}`}
+                      type="button"
+                      onClick={() => {
+                        if (ex.subject_id) onSelectSubjectForReadiness?.(ex.subject_id);
+                        onNavigate('readiness');
+                        setIsSearchOpen(false);
+                        setSearchQuery('');
+                      }}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: '10px',
+                        padding: '8px 10px',
+                        borderRadius: '10px',
+                        border: 'none',
+                        background: 'transparent',
+                        cursor: 'pointer',
+                        textAlign: 'left',
+                        color: 'var(--text-primary)',
+                      }}
+                    >
+                      <span style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px', fontWeight: 600 }}>
+                        <Calendar size={14} color="var(--coral-text)" />
+                        {ex.title}
+                      </span>
+                      <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Exam</span>
+                    </button>
+                  ))}
+
+                  {matchedTasks.map((tsk) => (
+                    <button
+                      key={`tsk_${tsk.id}`}
+                      type="button"
+                      onClick={() => {
+                        onNavigate('tasks');
+                        setIsSearchOpen(false);
+                        setSearchQuery('');
+                      }}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: '10px',
+                        padding: '8px 10px',
+                        borderRadius: '10px',
+                        border: 'none',
+                        background: 'transparent',
+                        cursor: 'pointer',
+                        textAlign: 'left',
+                        color: 'var(--text-primary)',
+                      }}
+                    >
+                      <span style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px', fontWeight: 600 }}>
+                        <CheckSquare size={14} color="var(--mint-text)" />
+                        {tsk.title}
+                      </span>
+                      <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Task</span>
+                    </button>
+                  ))}
+                </>
+              )}
+            </div>
+          )}
         </div>
       </div>
 

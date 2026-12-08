@@ -6,9 +6,6 @@ interface AddSubjectModalProps {
   isOpen: boolean;
   onClose: () => void;
   onAddSubject: (subject: Omit<Subject, 'id'>) => Promise<{ ok: boolean; error?: string } | void> | void;
-  isPro?: boolean;
-  subjectsCount?: number;
-  onOpenExamPass?: () => void;
 }
 
 export const AddSubjectModal: React.FC<AddSubjectModalProps> = ({
@@ -18,6 +15,7 @@ export const AddSubjectModal: React.FC<AddSubjectModalProps> = ({
 }) => {
   const [name, setName] = useState('');
   const [code, setCode] = useState('');
+  const [semester, setSemester] = useState<'current' | 'previous'>('current');
   const [totalTopics, setTotalTopics] = useState(25);
   const [colorTheme, setColorTheme] = useState<Subject['colorTheme']>('sky');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -39,7 +37,7 @@ export const AddSubjectModal: React.FC<AddSubjectModalProps> = ({
         progress: 0,
         completedTopics: 0,
         totalTopics: Number(totalTopics) || 20,
-        semester: 'current',
+        semester,
         iconType: 'chip',
         colorTheme,
       });
@@ -156,19 +154,36 @@ export const AddSubjectModal: React.FC<AddSubjectModalProps> = ({
             />
           </div>
 
-          <div>
-            <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '6px' }}>
-              Estimated Total Topics
-            </label>
-            <input
-              type="number"
-              min="5"
-              max="60"
-              disabled={isSubmitting}
-              value={totalTopics}
-              onChange={(e) => setTotalTopics(Number(e.target.value))}
-              className="clay-input"
-            />
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+            <div>
+              <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '6px' }}>
+                Semester
+              </label>
+              <select
+                disabled={isSubmitting}
+                value={semester}
+                onChange={(e) => setSemester(e.target.value as 'current' | 'previous')}
+                className="clay-input"
+              >
+                <option value="current">Current Semester</option>
+                <option value="previous">Previous Semester</option>
+              </select>
+            </div>
+
+            <div>
+              <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '6px' }}>
+                Estimated Topics
+              </label>
+              <input
+                type="number"
+                min="5"
+                max="60"
+                disabled={isSubmitting}
+                value={totalTopics}
+                onChange={(e) => setTotalTopics(Number(e.target.value))}
+                className="clay-input"
+              />
+            </div>
           </div>
 
           <div>

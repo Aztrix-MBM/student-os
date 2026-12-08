@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Cpu,
   Monitor,
@@ -8,8 +8,8 @@ import {
   BookOpen,
   Plus,
   MoreVertical,
-  CheckCircle,
-  Sparkles,
+  Trash2,
+  Award,
 } from 'lucide-react';
 import { Subject, ScreenView } from '../types';
 
@@ -18,6 +18,7 @@ interface SubjectsViewProps {
   onOpenAddSubject: () => void;
   onNavigate: (view: ScreenView) => void;
   onSelectSubjectForReadiness: (subjectId: string) => void;
+  onDeleteSubject?: (subjectId: string) => void;
 }
 
 export const SubjectsView: React.FC<SubjectsViewProps> = ({
@@ -25,8 +26,29 @@ export const SubjectsView: React.FC<SubjectsViewProps> = ({
   onOpenAddSubject,
   onNavigate,
   onSelectSubjectForReadiness,
+  onDeleteSubject,
 }) => {
   const [filter, setFilter] = useState<'all' | 'current' | 'previous'>('all');
+  const [openMenuId, setOpenMenuId] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const menuContainerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (menuContainerRef.current && !menuContainerRef.current.contains(e.target as Node)) {
+        setOpenMenuId(null);
+        setConfirmDeleteId(null);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  const formatSemesterLabel = (semester?: string) => {
+    if (!semester || semester === 'current') return 'Current Semester';
+    if (semester === 'previous') return 'Previous Semester';
+    return semester;
+  };
 
   const filteredSubjects = subjects.filter((s) => {
     if (filter === 'all') return true;
@@ -188,6 +210,7 @@ export const SubjectsView: React.FC<SubjectsViewProps> = ({
         </div>
       ) : (
         <div
+          ref={menuContainerRef}
           style={{
             display: 'grid',
             gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))',
@@ -196,51 +219,176 @@ export const SubjectsView: React.FC<SubjectsViewProps> = ({
         >
           {filteredSubjects.map((sub) => {
             const colors = getColorClasses(sub.colorTheme);
+            const isMenuOpen = openMenuId === sub.id;
+            const isConfirmingDelete = confirmDeleteId === sub.id;
             return (
               <div
                 key={sub.id}
                 className="clay-card"
-              style={{
-                padding: '24px',
-                cursor: 'pointer',
-              }}
-              onClick={() => {
-                onSelectSubjectForReadiness(sub.id);
-                onNavigate('readiness');
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: '18px' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
-                  <div
-                    className="clay-icon-pod-lg"
-                    style={{
-                      backgroundColor: colors.bg,
-                      color: colors.text,
-                      border: `1.5px solid ${colors.border}`,
-                    }}
-                  >
-                    {getSubjectIcon(sub.iconType)}
-                  </div>
-                  <div>
-                    <h3 style={{ fontSize: '17px', fontWeight: 700, color: 'var(--text-primary)' }}>
-                      {sub.name}
-                    </h3>
-                    <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-muted)' }}>
-                      {sub.code} • Semester 4
+                style={{
+                  padding: '24px',
+                  cursor: 'pointer',
+                  position: 'relative',
+                }}
+                onClick={() => {
+                  onSelectSubjectForReadiness(sub.id);
+                  onNavigate('readiness');
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: '18px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+                    <div
+                      className="clay-icon-pod-lg"
+                      style={{
+                        backgroundColor: colors.bg,
+                        color: colors.text,
+                        border: `1.5px solid ${colors.border}`,
+                      }}
+                    >
+                      {getSubjectIcon(sub.iconType)}
+                    </div>
+                    <div>
+                      <h3 style={{ fontSize: '17px', fontWeight: 700, color: 'var(--text-primary)' }}>
+                        {sub.name}
+                      </h3>
+                      <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-muted)' }}>
+                        {sub.code} • {formatSemesterLabel(sub.semester)}
+                      </div>
                     </div>
                   </div>
-                </div>
 
-                <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    alert(`Options for ${sub.name}: Edit syllabus or mark completed.`);
-                  }}
-                  style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', padding: '4px' }}
-                >
-                  <MoreVertical size={18} />
-                </button>
-              </div>
+                  <div style={{ position: 'relative' }}>
+                    <button
+                      type="button"
+                      aria-label={`Options for ${sub.name}`}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setOpenMenuId(isMenuOpen ? null : sub.id);
+                        setConfirmDeleteId(null);
+                      }}
+                      style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', padding: '4px' }}
+                    >
+                      <MoreVertical size={18} />
+                    </button>
+
+                    {isMenuOpen && (
+                      <div
+                        className="clay-card"
+                        onClick={(e) => e.stopPropagation()}
+                        style={{
+                          position: 'absolute',
+                          top: '100%',
+                          right: 0,
+                          marginTop: '4px',
+                          minWidth: '185px',
+                          padding: '6px',
+                          borderRadius: '14px',
+                          zIndex: 30,
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: '2px',
+                        }}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setOpenMenuId(null);
+                            onSelectSubjectForReadiness(sub.id);
+                            onNavigate('readiness');
+                          }}
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '8px',
+                            padding: '8px 10px',
+                            borderRadius: '10px',
+                            border: 'none',
+                            background: 'transparent',
+                            color: 'var(--text-primary)',
+                            fontSize: '12px',
+                            fontWeight: 600,
+                            cursor: 'pointer',
+                            textAlign: 'left',
+                          }}
+                        >
+                          <Award size={14} color="var(--sky-text)" /> View Exam Readiness
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setOpenMenuId(null);
+                            onNavigate('syllabus-ai');
+                          }}
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '8px',
+                            padding: '8px 10px',
+                            borderRadius: '10px',
+                            border: 'none',
+                            background: 'transparent',
+                            color: 'var(--text-primary)',
+                            fontSize: '12px',
+                            fontWeight: 600,
+                            cursor: 'pointer',
+                            textAlign: 'left',
+                          }}
+                        >
+                          <BookOpen size={14} color="var(--lavender-text)" /> Import Syllabus
+                        </button>
+                        {onDeleteSubject && (
+                          isConfirmingDelete ? (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setOpenMenuId(null);
+                                setConfirmDeleteId(null);
+                                onDeleteSubject(sub.id);
+                              }}
+                              style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '8px',
+                                padding: '8px 10px',
+                                borderRadius: '10px',
+                                border: 'none',
+                                backgroundColor: 'var(--coral-bg)',
+                                color: 'var(--coral-text)',
+                                fontSize: '12px',
+                                fontWeight: 700,
+                                cursor: 'pointer',
+                                textAlign: 'left',
+                              }}
+                            >
+                              <Trash2 size={14} /> Confirm Delete
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteId(sub.id)}
+                              style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '8px',
+                                padding: '8px 10px',
+                                borderRadius: '10px',
+                                border: 'none',
+                                background: 'transparent',
+                                color: 'var(--coral-text)',
+                                fontSize: '12px',
+                                fontWeight: 600,
+                                cursor: 'pointer',
+                                textAlign: 'left',
+                              }}
+                            >
+                              <Trash2 size={14} /> Delete Subject
+                            </button>
+                          )
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </div>
 
               {/* Progress Stat */}
               <div style={{ marginBottom: '12px' }}>

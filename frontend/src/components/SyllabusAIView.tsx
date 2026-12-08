@@ -222,8 +222,10 @@ Searching: Linear Search – Binary Search. Sorting: Bubble Sort – Selection S
       onAddExtractedSubject(targetSubjectId, chosenName, chosenCode, unitsTree.length, totalTopics, unitsTree);
     }
 
-    alert(`Successfully saved ${unitsTree.length} units and ${totalTopics} topics into your Academic Core! Opening Exam Readiness to rate your topics.`);
-    onNavigate('readiness');
+    setCacheNotice(
+      `Saved ${unitsTree.length} units and ${totalTopics} topics! Opening Exam Readiness...`
+    );
+    setTimeout(() => onNavigate('readiness'), 800);
   };
 
   return (

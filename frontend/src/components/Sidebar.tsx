@@ -28,7 +28,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onNavigate,
   onLogout,
   onOpenSettings,
-  onOpenExamPass,
   onOpenPrivacy,
   userName,
 }) => {

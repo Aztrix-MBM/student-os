@@ -113,7 +113,13 @@ export async function registerUser(
 
     return { ok: true, user: data?.user };
   } catch (err: any) {
-    return { ok: false, error: err.message || 'Network error during registration.' };
+    const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
+    return {
+      ok: false,
+      error: offline
+        ? 'You appear to be offline. Please check your internet connection.'
+        : 'Unable to reach the server right now. Please try again in a few seconds.',
+    };
   }
 }
 
@@ -152,7 +158,13 @@ export async function loginUser(
 
     return { ok: true, user: data?.user };
   } catch (err: any) {
-    return { ok: false, error: err.message || 'Network error during login.' };
+    const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
+    return {
+      ok: false,
+      error: offline
+        ? 'You appear to be offline. Please check your internet connection.'
+        : 'Unable to reach the server right now. Please try again in a few seconds.',
+    };
   }
 }
 

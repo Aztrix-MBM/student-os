@@ -1,6 +1,8 @@
 from contextlib import asynccontextmanager
-from fastapi import FastAPI
+from fastapi import FastAPI, Request, status
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from sqlalchemy.exc import SQLAlchemyError
 from app.config import settings
 from app.routers import (
     health_router,
@@ -79,6 +81,17 @@ async def security_headers_middleware(request, call_next):
     if settings.COOKIE_SECURE or (settings.ENVIRONMENT or settings.APP_ENV).lower() == "production":
         response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
     return response
+
+@app.exception_handler(SQLAlchemyError)
+async def sqlalchemy_exception_handler(request: Request, exc: SQLAlchemyError):
+    """Return CORS-compatible 503 JSON when database connection is unavailable/paused."""
+    return JSONResponse(
+        status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+        content={
+            "detail": "Database is temporarily unavailable (it may be paused or restarting). Please try again shortly."
+        },
+    )
+
 
 # Include Routers
 app.include_router(health_router)

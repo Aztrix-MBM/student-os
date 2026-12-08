@@ -1,6 +1,6 @@
 // Student OS Service Worker (Phase 8 & 9 Resilient PWA)
 // Increment version to bust previous cache and activate responsive updates immediately
-const CACHE_NAME = 'student-os-cache-v2';
+const CACHE_NAME = 'student-os-cache-v3';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
@@ -41,14 +41,25 @@ self.addEventListener('activate', (event) => {
 
 // Fetch: Network-First strategy to ensure latest UI updates are always served
 self.addEventListener('fetch', (event) => {
+  // Never intercept non-GET mutations (login, register, create/update/delete)
+  if (event.request.method !== 'GET') {
+    return;
+  }
+
   const url = new URL(event.request.url);
 
-  // 1. API calls are strictly Network-First with offline JSON fallback
+  // 1. API calls are strictly Network-First with accurate offline/server fallback
   if (url.pathname.startsWith('/api/')) {
     event.respondWith(
       fetch(event.request).catch(() => {
+        const isDeviceOffline =
+          typeof self.navigator !== 'undefined' && self.navigator.onLine === false;
         return new Response(
-          JSON.stringify({ error: 'You are currently offline. Local cache active.' }),
+          JSON.stringify({
+            error: isDeviceOffline
+              ? 'You are currently offline. Local cache active.'
+              : 'Unable to reach the server right now. Please try again shortly.',
+          }),
           { status: 503, headers: { 'Content-Type': 'application/json' } }
         );
       })

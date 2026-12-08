@@ -7,9 +7,7 @@ import {
   BookOpen,
   Sparkles,
   ArrowRight,
-  MoreVertical,
   Flame,
-  CheckSquare,
   AlertCircle,
   X,
   ChevronRight,
@@ -30,7 +28,6 @@ import {
   fetchStreak,
   ApiTodayPlan,
   ApiPlanItem,
-  ApiUpcomingExam,
   ApiStreak,
 } from '../lib/api';
 
@@ -873,8 +870,16 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
             <button
               onClick={() => loadPlan(false)}
+              disabled={isLoadingPlan}
               title="Refresh Today Plan"
-              style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', padding: '6px' }}
+              style={{
+                background: 'none',
+                border: 'none',
+                color: 'var(--text-muted)',
+                cursor: isLoadingPlan ? 'wait' : 'pointer',
+                padding: '6px',
+                opacity: isLoadingPlan ? 0.5 : 1,
+              }}
             >
               <RotateCcw size={17} />
             </button>

@@ -690,10 +690,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   <ShieldCheck size={22} color="var(--mint-text)" />
                   <div>
                     <div style={{ fontSize: '14px', fontWeight: 700, color: 'var(--text-primary)' }}>
-                      Active Secure Session (Phase 2)
+                      Active Secure Session
                     </div>
                     <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
-                      Cryptographically verified via FastAPI & SQLite
+                      Cryptographically signed JWT & FastAPI authentication
                     </div>
                   </div>
                 </div>
@@ -710,12 +710,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   }}
                 >
                   <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <span style={{ color: 'var(--text-muted)' }}>Cookie Storage:</span>
-                    <span style={{ fontWeight: 600, color: 'var(--mint-text)' }}>HttpOnly, SameSite=lax</span>
+                    <span style={{ color: 'var(--text-muted)' }}>Session Transport:</span>
+                    <span style={{ fontWeight: 600, color: 'var(--mint-text)' }}>HttpOnly Cookie + Bearer JWT</span>
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <span style={{ color: 'var(--text-muted)' }}>LocalStorage Tokens:</span>
-                    <span style={{ fontWeight: 600, color: 'var(--mint-text)' }}>0 Bytes (Clean)</span>
+                    <span style={{ color: 'var(--text-muted)' }}>CORS & Origin Protection:</span>
+                    <span style={{ fontWeight: 600, color: 'var(--mint-text)' }}>Strict Origin Policy Active</span>
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                     <span style={{ color: 'var(--text-muted)' }}>Rate Limiting:</span>
@@ -727,6 +727,41 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   </div>
                 </div>
               </div>
+
+              {onOpenExamPass && (
+                <div
+                  className="clay-card-flat"
+                  style={{
+                    padding: '14px 16px',
+                    borderRadius: '16px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '12px',
+                  }}
+                >
+                  <div>
+                    <div style={{ fontSize: '13px', fontWeight: 700, color: 'var(--text-primary)' }}>
+                      Student OS Exam Pass
+                    </div>
+                    <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+                      View plan status or unlock unlimited subjects & syllabus imports
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose();
+                      onOpenExamPass();
+                    }}
+                    className="clay-btn clay-btn-light"
+                    style={{ padding: '6px 14px', fontSize: '12px', fontWeight: 700, whiteSpace: 'nowrap' }}
+                  >
+                    <Zap size={13} color="#D97706" /> Exam Pass
+                  </button>
+                </div>
+              )}
 
               {/* Privacy & Compliance Link */}
               <div

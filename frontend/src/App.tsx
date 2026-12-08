@@ -34,6 +34,7 @@ import {
   submitTopicReview,
   updateUserProfile,
   fetchExams,
+  deleteExam,
   ApiExam,
 } from './lib/api';
 import { calculateExamReadiness } from './engine/readiness';
@@ -430,6 +431,16 @@ export const App: React.FC = () => {
 
     if (currentUser && !subjectId.startsWith('sub_local_')) {
       await deleteSubject(subjectId);
+    }
+  };
+
+  const handleDeleteExam = async (examId: string) => {
+    setExams((prev) => prev.filter((e) => e.id !== examId));
+    if (selectedExamId === examId) {
+      setSelectedExamId('all');
+    }
+    if (currentUser && !examId.startsWith('ex_')) {
+      await deleteExam(examId);
     }
   };
 
@@ -840,6 +851,7 @@ export const App: React.FC = () => {
                   loadSubjectTopics(subId);
                 }}
                 onOpenAddExam={() => setIsAddExamOpen(true)}
+                onDeleteExam={handleDeleteExam}
               />
             )}
 

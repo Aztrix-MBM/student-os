@@ -1,22 +1,17 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import {
-  Award,
-  AlertCircle,
   CheckCircle2,
   ChevronDown,
   ArrowRight,
-  TrendingUp,
-  Clock,
   Sparkles,
   Info,
   CheckCheck,
-  RotateCcw,
   Search,
-  Filter,
   Plus,
   Target,
   Check,
   BookOpen,
+  Trash2,
 } from 'lucide-react';
 import { TopicItem, ScreenView, TopicLevel, Subject } from '../types';
 import { calculateExamReadiness } from '../engine/readiness';
@@ -34,6 +29,7 @@ interface ExamReadinessViewProps {
   selectedSubjectId: string;
   onSelectSubject?: (subjectId: string) => void;
   onOpenAddExam?: () => void;
+  onDeleteExam?: (examId: string) => void;
 }
 
 export const ExamReadinessView: React.FC<ExamReadinessViewProps> = ({
@@ -48,6 +44,7 @@ export const ExamReadinessView: React.FC<ExamReadinessViewProps> = ({
   selectedSubjectId,
   onSelectSubject,
   onOpenAddExam,
+  onDeleteExam,
 }) => {
   const currentSubject = subjects.find((s) => s.id === selectedSubjectId) || subjects[0];
   const currentSubjectName = currentSubject?.name || 'Data Structures';
@@ -69,6 +66,7 @@ export const ExamReadinessView: React.FC<ExamReadinessViewProps> = ({
   // Unit filter and search state
   const [unitFilter, setUnitFilter] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
+  const [confirmDeleteExamId, setConfirmDeleteExamId] = useState<string | null>(null);
 
   // Filter topics strictly to the active exam's scoped topics (if an exam is selected)
   const scopedTopics = useMemo(() => {
@@ -110,9 +108,23 @@ export const ExamReadinessView: React.FC<ExamReadinessViewProps> = ({
   const strongCount = scopedTopics.filter((t) => t.level === 'strong').length;
   const okayCount = scopedTopics.filter((t) => t.level === 'okay').length;
   const weakCount = scopedTopics.filter((t) => t.level === 'weak').length;
+  const unratedTopics = scopedTopics.filter((t) => t.level === 'unrated');
 
   // Compute live readiness using engine pure function strictly over scoped topics
   const readinessResult = calculateExamReadiness(scopedTopics);
+
+  const daysToActiveExam = useMemo(() => {
+    if (activeExam?.exam_date) {
+      return Math.max(0, Math.ceil((new Date(activeExam.exam_date).getTime() - Date.now()) / 86400000));
+    }
+    const matchingExams = exams.filter(
+      (ex) => ex.subject_id === selectedSubjectId || ex.subject_name === currentSubjectName
+    );
+    if (matchingExams.length > 0 && matchingExams[0].exam_date) {
+      return Math.max(0, Math.ceil((new Date(matchingExams[0].exam_date).getTime() - Date.now()) / 86400000));
+    }
+    return null;
+  }, [activeExam, exams, selectedSubjectId, currentSubjectName]);
 
   // Dynamic Ring & Status colors based on readiness
   const isHighReadiness = readinessResult.readinessPct >= 85;
@@ -305,18 +317,62 @@ export const ExamReadinessView: React.FC<ExamReadinessViewProps> = ({
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={() => {
-              setInternalExamId('all');
-              if (onSelectExam) onSelectExam('all');
-              setUnitFilter('all');
-            }}
-            className="clay-btn clay-btn-light"
-            style={{ height: '32px', fontSize: '12px', fontWeight: 700, padding: '0 14px' }}
-          >
-            Reset to All Units
-          </button>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+            {onDeleteExam && (
+              confirmDeleteExamId === activeExam.id ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onDeleteExam(activeExam.id);
+                    setConfirmDeleteExamId(null);
+                    setInternalExamId('all');
+                    if (onSelectExam) onSelectExam('all');
+                  }}
+                  className="clay-btn"
+                  style={{
+                    height: '32px',
+                    fontSize: '12px',
+                    fontWeight: 700,
+                    padding: '0 12px',
+                    backgroundColor: '#E3512B',
+                    color: '#FFFFFF',
+                    border: 'none',
+                  }}
+                >
+                  <Trash2 size={13} /> Confirm Delete
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setConfirmDeleteExamId(activeExam.id)}
+                  className="clay-btn clay-btn-light"
+                  style={{
+                    height: '32px',
+                    fontSize: '12px',
+                    fontWeight: 700,
+                    padding: '0 12px',
+                    color: 'var(--coral-text)',
+                  }}
+                  title="Delete this scheduled exam"
+                >
+                  <Trash2 size={13} /> Delete Exam
+                </button>
+              )
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                setConfirmDeleteExamId(null);
+                setInternalExamId('all');
+                if (onSelectExam) onSelectExam('all');
+                setUnitFilter('all');
+              }}
+              className="clay-btn clay-btn-light"
+              style={{ height: '32px', fontSize: '12px', fontWeight: 700, padding: '0 14px' }}
+            >
+              Reset to All Units
+            </button>
+          </div>
         </div>
       )}
 
@@ -440,10 +496,11 @@ export const ExamReadinessView: React.FC<ExamReadinessViewProps> = ({
                   <div style={{ width: '12px', height: '12px', borderRadius: '9999px', backgroundColor: '#179354', boxShadow: '0 0 8px #179354', flexShrink: 0 }} />
                   <div>
                     <div style={{ fontSize: '14px', fontWeight: 700, color: 'var(--text-primary)' }}>
-                      Take Full Syllabus Mock Exam
+                      Take Full {currentSubjectName} Mock Exam
                     </div>
                     <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
-                      All core units mastered • Test 3-hour Anna University time management
+                      {strongCount} of {scopedTopics.length} topics strong
+                      {daysToActiveExam !== null ? ` • Exam in ${daysToActiveExam} day${daysToActiveExam === 1 ? '' : 's'}` : ' • Practice full-length timed papers'}
                     </div>
                   </div>
                 </div>
@@ -452,10 +509,10 @@ export const ExamReadinessView: React.FC<ExamReadinessViewProps> = ({
                   <div style={{ width: '12px', height: '12px', borderRadius: '9999px', backgroundColor: '#2A79E2', boxShadow: '0 0 8px #2A79E2', flexShrink: 0 }} />
                   <div>
                     <div style={{ fontSize: '14px', fontWeight: 700, color: 'var(--text-primary)' }}>
-                      Practice Part-B 16-Mark Problems
+                      {okayCount > 0 ? `Upgrade ${okayCount} "Okay" Topic${okayCount === 1 ? '' : 's'} to Strong` : `Practice Long-Answer Problems in ${currentSubjectName}`}
                     </div>
                     <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
-                      Focus on diagram presentation for AVL and Dijkstra proofs
+                      Focus on high-weightage problems and clear step-by-step explanations
                     </div>
                   </div>
                 </div>
@@ -467,7 +524,7 @@ export const ExamReadinessView: React.FC<ExamReadinessViewProps> = ({
                       Maintain Spaced Retention
                     </div>
                     <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
-                      Next retention check in 5 days before stability decays
+                      Schedule a quick recall pass in 5–7 days so retention stays near 100%
                     </div>
                   </div>
                 </div>
@@ -478,10 +535,16 @@ export const ExamReadinessView: React.FC<ExamReadinessViewProps> = ({
                   <div style={{ width: '12px', height: '12px', borderRadius: '9999px', backgroundColor: '#E3512B', boxShadow: '0 0 8px #E3512B', flexShrink: 0 }} />
                   <div>
                     <div style={{ fontSize: '14px', fontWeight: 700, color: 'var(--text-primary)' }}>
-                      Revise Weak Topics ({readinessResult.weakTopics.slice(0, 2).join(', ') || 'Trees & Graphs'})
+                      {readinessResult.weakTopics.length > 0
+                        ? `Revise Weak Topics (${readinessResult.weakTopics.slice(0, 2).join(', ')})`
+                        : unratedTopics.length > 0
+                        ? `Rate & Review ${unratedTopics.length} Unrated ${currentSubjectName} Topics`
+                        : `Boost ${currentSubjectName} Topic Mastery`}
                     </div>
                     <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
-                      Exam in 5 days • High yield units require immediate practice
+                      {daysToActiveExam !== null
+                        ? `Exam in ${daysToActiveExam} day${daysToActiveExam === 1 ? '' : 's'} • Prioritize high-importance units`
+                        : `${weakCount} weak & ${unratedTopics.length} unrated topics need active review`}
                     </div>
                   </div>
                 </div>
@@ -490,10 +553,10 @@ export const ExamReadinessView: React.FC<ExamReadinessViewProps> = ({
                   <div style={{ width: '12px', height: '12px', borderRadius: '9999px', backgroundColor: '#2A79E2', boxShadow: '0 0 8px #2A79E2', flexShrink: 0 }} />
                   <div>
                     <div style={{ fontSize: '14px', fontWeight: 700, color: 'var(--text-primary)' }}>
-                      Practice Previous Year Questions
+                      Practice Previous Year Questions ({currentSubjectName})
                     </div>
                     <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
-                      Solve Anna University 2023-2025 question sets
+                      Solve past question sets focusing on {unitList[0]?.name || 'core units'}
                     </div>
                   </div>
                 </div>
@@ -502,10 +565,10 @@ export const ExamReadinessView: React.FC<ExamReadinessViewProps> = ({
                   <div style={{ width: '12px', height: '12px', borderRadius: '9999px', backgroundColor: '#CB7309', boxShadow: '0 0 8px #CB7309', flexShrink: 0 }} />
                   <div>
                     <div style={{ fontSize: '14px', fontWeight: 700, color: 'var(--text-primary)' }}>
-                      Solve 5 More Problems
+                      Build Daily Recall Consistency
                     </div>
                     <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
-                      Target AVL rotation balancing edge cases
+                      Tap Strong / Okay below as you complete topics to update readiness live
                     </div>
                   </div>
                 </div>

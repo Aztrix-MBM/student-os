@@ -277,12 +277,8 @@ def get_morning_digest(
     )
 
     # 2. Count pending tasks
-    pending_tasks_count = db.scalar(
-        select(Task.id)
-        .where(Task.user_id == current_user.id, Task.status != "completed", Task.completed_at.is_(None))
-    )
     tasks_count = len(db.scalars(
-        select(Task.id).where(Task.user_id == current_user.id, Task.status != "completed")
+        select(Task.id).where(Task.user_id == current_user.id, Task.status != "completed", Task.completed_at.is_(None))
     ).all())
 
     # 3. Nearest exam

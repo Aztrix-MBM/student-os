@@ -47,6 +47,7 @@ def get_today_plan(
     """
     now = utc_now()
     today_str = now.strftime("%Y-%m-%d")
+    today_start = datetime(now.year, now.month, now.day, tzinfo=timezone.utc)
     available_minutes = max(30, current_user.daily_study_minutes or 120)
 
     # Query active dismissed recommendation IDs to avoid re-suggesting dismissed items today
@@ -56,6 +57,19 @@ def get_today_plan(
             .where(
                 Recommendation.user_id == current_user.id,
                 Recommendation.dismissed_at.is_not(None),
+            )
+        ).all()
+    )
+
+    # Query recommendations explicitly accepted today so they remain in Today's Study Plan
+    accepted_rec_targets = set(
+        db.scalars(
+            select(Recommendation.target_id)
+            .where(
+                Recommendation.user_id == current_user.id,
+                Recommendation.accepted_at.is_not(None),
+                Recommendation.accepted_at >= today_start,
+                Recommendation.dismissed_at.is_(None),
             )
         ).all()
     )
@@ -173,7 +187,6 @@ def get_today_plan(
         max_items=dynamic_max_items,
     )
 
-    today_start = datetime(now.year, now.month, now.day, tzinfo=timezone.utc)
     reviewed_today_topic_ids = set(
         db.scalars(
             select(TopicReview.topic_id)
@@ -314,21 +327,38 @@ def get_today_plan(
     else:
         plan_items = [convert_candidate_to_plan_item(c) for c in engine_plan["plan"] if c]
 
-    # Pick Next Best Action: first uncompleted item, or first item if all completed
-    uncompleted = [p for p in plan_items if not p.completed]
-    if uncompleted:
-        next_best_action = uncompleted[0]
-    elif plan_items:
-        next_best_action = plan_items[0]
-    else:
-        next_best_action = convert_candidate_to_plan_item(engine_plan["next_best_action"])
+    # Ensure any extra topics/tasks explicitly accepted today are always included in Today's Plan
+    plan_ids_set = {p.id for p in plan_items if p}
+    for cand in engine_plan.get("deferred", []):
+        if (
+            cand
+            and cand.get("id") in accepted_rec_targets
+            and cand.get("id") not in plan_ids_set
+            and cand.get("id") not in dismissed_rec_targets
+        ):
+            accepted_item = convert_candidate_to_plan_item(cand)
+            if accepted_item:
+                plan_items.append(accepted_item)
+                plan_ids_set.add(accepted_item.id)
 
-    existing_item_ids = {p.id for p in plan_items}
+    existing_item_ids = {p.id for p in plan_items if p}
     deferred_items = [
         convert_candidate_to_plan_item(c)
         for c in engine_plan.get("deferred", [])
         if c and c.get("id") not in existing_item_ids and c.get("id") not in dismissed_rec_targets
     ]
+
+    # Pick Next Best Action: first uncompleted plan item, else next uncompleted extra suggestion, else fallback
+    uncompleted = [p for p in plan_items if p and not p.completed]
+    uncompleted_deferred = [d for d in deferred_items if d and not d.completed]
+    if uncompleted:
+        next_best_action = uncompleted[0]
+    elif uncompleted_deferred:
+        next_best_action = uncompleted_deferred[0]
+    elif plan_items:
+        next_best_action = plan_items[0]
+    else:
+        next_best_action = convert_candidate_to_plan_item(engine_plan["next_best_action"])
 
     plan_minutes = sum(p.minutes for p in plan_items if p)
     workload_summary = WorkloadSummary(
@@ -387,15 +417,81 @@ def accept_recommendation(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """Marks a study recommendation as accepted by the student."""
+    """Marks a study recommendation as accepted and adds it into Today's Study Plan."""
     rec = db.scalars(
         select(Recommendation).where(Recommendation.id == rec_id, Recommendation.user_id == current_user.id)
     ).first()
     if not rec:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Recommendation not found")
 
-    rec.accepted_at = utc_now()
+    now = utc_now()
+    today_str = now.strftime("%Y-%m-%d")
+    rec.accepted_at = now
     rec.dismissed_at = None
+
+    # Ensure accepted recommendation is persisted into today's DailyPlan snapshot
+    existing_daily = db.scalars(
+        select(DailyPlan).where(DailyPlan.user_id == current_user.id, DailyPlan.plan_date == today_str)
+    ).first()
+
+    if existing_daily and existing_daily.items_json:
+        try:
+            data = json.loads(existing_daily.items_json)
+            plan_list = data.get("plan", [])
+            if not any(itm.get("id") == rec.target_id for itm in plan_list):
+                title = "Study Item"
+                minutes = 25
+                sub_id = None
+                sub_name = None
+
+                if rec.target_type == "topic":
+                    top = db.scalars(
+                        select(Topic)
+                        .join(Subject, Topic.subject_id == Subject.id)
+                        .where(Topic.id == rec.target_id, Subject.user_id == current_user.id)
+                    ).first()
+                    if top:
+                        title = top.name
+                        sub_id = top.subject_id
+                        sub_name = top.subject.name if top.subject else None
+                elif rec.target_type == "task":
+                    tsk = db.scalars(
+                        select(Task).where(Task.id == rec.target_id, Task.user_id == current_user.id)
+                    ).first()
+                    if tsk:
+                        title = tsk.title
+                        minutes = tsk.estimated_minutes or 30
+                        sub_id = tsk.subject_id
+                        sub_name = tsk.subject.name if tsk.subject else None
+
+                reasons = []
+                if rec.reason_json:
+                    try:
+                        reasons = json.loads(rec.reason_json)
+                    except Exception:
+                        reasons = []
+
+                plan_list.append({
+                    "id": rec.target_id,
+                    "title": title,
+                    "type": rec.target_type,
+                    "minutes": minutes,
+                    "score": rec.score or 0.5,
+                    "reasons": reasons,
+                    "subject_id": sub_id,
+                    "subject_name": sub_name,
+                    "completed": False,
+                    "recommendation_id": rec.id,
+                })
+                data["plan"] = plan_list
+                if isinstance(data.get("workload"), dict):
+                    data["workload"]["planned_minutes"] = sum(
+                        p.get("minutes", 25) for p in plan_list
+                    )
+                existing_daily.items_json = json.dumps(data)
+        except Exception:
+            pass
+
     db.commit()
 
     return RecommendationActionResponse(
@@ -404,7 +500,7 @@ def accept_recommendation(
         action_at=rec.accepted_at,
         target_type=rec.target_type,
         target_id=rec.target_id,
-        message="Recommendation accepted! Added to priority study focus.",
+        message="Recommendation accepted! Added to Today's Study Plan.",
     )
 
 
@@ -421,8 +517,27 @@ def dismiss_recommendation(
     if not rec:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Recommendation not found")
 
-    rec.dismissed_at = utc_now()
+    now = utc_now()
+    today_str = now.strftime("%Y-%m-%d")
+    rec.dismissed_at = now
     rec.accepted_at = None
+
+    existing_daily = db.scalars(
+        select(DailyPlan).where(DailyPlan.user_id == current_user.id, DailyPlan.plan_date == today_str)
+    ).first()
+    if existing_daily and existing_daily.items_json:
+        try:
+            data = json.loads(existing_daily.items_json)
+            plan_list = [itm for itm in data.get("plan", []) if itm.get("id") != rec.target_id]
+            data["plan"] = plan_list
+            if isinstance(data.get("workload"), dict):
+                data["workload"]["planned_minutes"] = sum(
+                    p.get("minutes", 25) for p in plan_list
+                )
+            existing_daily.items_json = json.dumps(data)
+        except Exception:
+            pass
+
     db.commit()
 
     return RecommendationActionResponse(
@@ -490,8 +605,8 @@ def toggle_today_plan_item(
                 new_rev = TopicReview(
                     user_id=current_user.id,
                     topic_id=payload.item_id,
-                    quality_rating="good",
-                    performance_rating="okay",
+                    rating="good",
+                    self_level="okay",
                     stability_days=3.0,
                     reviewed_at=now,
                 )

@@ -85,9 +85,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const [reviewSuccessMsg, setReviewSuccessMsg] = useState<string | null>(null);
 
   // Fetch live Today Plan and Soft Streak from backend
-  const loadPlan = async () => {
+  const loadPlan = async (silent: boolean = false) => {
     try {
-      setIsLoadingPlan(true);
+      if (!silent) setIsLoadingPlan(true);
       const [plan, streakData] = await Promise.all([fetchTodayPlan(), fetchStreak()]);
       if (plan) {
         setTodayPlan(plan);
@@ -116,7 +116,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     } catch {
       // Graceful fallback to prop schedule
     } finally {
-      setIsLoadingPlan(false);
+      if (!silent) setIsLoadingPlan(false);
     }
   };
 
@@ -161,13 +161,48 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     e.stopPropagation();
     setDismissedIds((prev) => new Set(prev).add(itemId));
     await dismissRecommendation(recId);
+    await loadPlan(true);
   };
 
-  // Handle recommendation accept
-  const handleAcceptRec = async (recId: string, _itemId: string, e: React.MouseEvent) => {
+  // Handle recommendation accept — adds item to Today's Study Plan and syncs with backend
+  const handleAcceptRec = async (recId: string, itemId: string, e: React.MouseEvent) => {
     e.stopPropagation();
-    await acceptRecommendation(recId);
-    setReviewSuccessMsg('Recommendation accepted into your priority queue!');
+
+    const targetItem =
+      (todayPlan?.next_best_action?.id === itemId ? todayPlan.next_best_action : null) ||
+      todayPlan?.deferred?.find((d) => d.id === itemId) ||
+      todayPlan?.plan?.find((p) => p.id === itemId);
+
+    if (targetItem) {
+      setTodayPlan((prev) => {
+        if (!prev) return prev;
+        const alreadyInPlan = prev.plan.some((p) => p.id === itemId);
+        const updatedPlan = alreadyInPlan
+          ? prev.plan
+          : [...prev.plan, { ...targetItem, completed: false }];
+        const updatedDeferred = (prev.deferred || []).filter((d) => d.id !== itemId);
+        const addedMinutes = alreadyInPlan ? 0 : targetItem.minutes || 25;
+        return {
+          ...prev,
+          plan: updatedPlan,
+          deferred: updatedDeferred,
+          workload: {
+            ...prev.workload,
+            planned_minutes: (prev.workload.planned_minutes || 0) + addedMinutes,
+          },
+        };
+      });
+    }
+
+    const ok = await acceptRecommendation(recId);
+    if (ok) {
+      await loadPlan(true);
+    }
+    setReviewSuccessMsg(
+      targetItem
+        ? `Added "${targetItem.title}" to Today's Study Plan!`
+        : "Recommendation accepted into Today's Study Plan!"
+    );
     setTimeout(() => setReviewSuccessMsg(null), 3000);
   };
 
@@ -200,6 +235,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       setReviewSuccessMsg(`Topic "${item.title}" reviewed! Retention stability updated.`);
       setTimeout(() => setReviewSuccessMsg(null), 3500);
     }
+
+    await loadPlan(true);
   };
 
   // Filter out any dismissed items
@@ -835,7 +872,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </div>
 
             <button
-              onClick={loadPlan}
+              onClick={() => loadPlan(false)}
               title="Refresh Today Plan"
               style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', padding: '6px' }}
             >
@@ -1031,14 +1068,59 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                           fontSize: '12px',
                           color: 'var(--text-primary)',
                           display: 'flex',
+                          alignItems: 'center',
                           justifyContent: 'space-between',
-                          padding: '4px 8px',
+                          gap: '8px',
+                          padding: '6px 10px',
                           borderRadius: '8px',
                           backgroundColor: 'rgba(255,255,255,0.6)',
                         }}
                       >
-                        <span style={{ fontWeight: 600 }}>• {def.title}</span>
-                        <span style={{ color: 'var(--text-muted)' }}>{def.minutes}m</span>
+                        <span style={{ fontWeight: 600, flex: 1 }}>• {def.title}</span>
+                        <span style={{ color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>{def.minutes}m</span>
+                        {def.recommendation_id && (
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                            <button
+                              type="button"
+                              onClick={(e) => handleAcceptRec(def.recommendation_id!, def.id, e)}
+                              title="Add to Today's Study Plan"
+                              style={{
+                                border: '1px solid var(--mint-border)',
+                                backgroundColor: 'var(--mint-bg)',
+                                color: 'var(--mint-text)',
+                                borderRadius: '6px',
+                                padding: '2px 8px',
+                                fontSize: '11px',
+                                fontWeight: 700,
+                                cursor: 'pointer',
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '3px',
+                              }}
+                            >
+                              <Check size={12} /> Accept
+                            </button>
+                            <button
+                              type="button"
+                              onClick={(e) => handleDismissRec(def.recommendation_id!, def.id, e)}
+                              title="Decline suggestion"
+                              style={{
+                                border: '1px solid var(--border-clay)',
+                                backgroundColor: 'transparent',
+                                color: 'var(--text-muted)',
+                                borderRadius: '6px',
+                                padding: '2px 6px',
+                                fontSize: '11px',
+                                fontWeight: 600,
+                                cursor: 'pointer',
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                              }}
+                            >
+                              <X size={12} />
+                            </button>
+                          </div>
+                        )}
                       </div>
                     ))}
                   </div>

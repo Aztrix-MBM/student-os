@@ -344,3 +344,59 @@ def test_toggle_plan_item_persistence():
     assert res3.status_code == 200
     item_off = next(p for p in res3.json()["plan"] if p["id"] == task_id)
     assert item_off["completed"] is False
+
+
+# ------------------ TEST 10: Accepting Deferred Recommendation Adds to Today's Plan ------------------
+
+def test_accept_deferred_recommendation_adds_to_today_plan():
+    client = create_authenticated_client("Student Accept Deferred")
+
+    # Create subject with 12 topics (more than daily budget fits, so extras go to deferred)
+    sub_res = client.post("/api/subjects", json={"name": "Operating Systems", "code": "CS3451"})
+    assert sub_res.status_code == 201
+    sub_id = sub_res.json()["id"]
+
+    topics_payload = [
+        {"name": f"OS Topic {i}", "importance": 0.8, "difficulty": 3, "order_no": i}
+        for i in range(1, 13)
+    ]
+    confirm_res = client.post("/api/syllabus/confirm", json={
+        "subject_id": sub_id,
+        "units": [{"name": "Unit 1", "order_no": 1, "exam_weight": 1.0, "topics": topics_payload}],
+    })
+    assert confirm_res.status_code == 200
+
+    # 1. Fetch today plan -> should have plan items and deferred extra topics
+    res1 = client.get("/api/today")
+    assert res1.status_code == 200
+    data1 = res1.json()
+    assert len(data1["plan"]) >= 1
+    assert len(data1["deferred"]) >= 1
+
+    extra_topic = data1["deferred"][0]
+    extra_id = extra_topic["id"]
+    extra_rec_id = extra_topic["recommendation_id"]
+    assert extra_rec_id is not None
+    assert not any(p["id"] == extra_id for p in data1["plan"])
+
+    # 2. Complete all initial plan items -> Next Best Action should suggest a deferred extra topic
+    for p in data1["plan"]:
+        t_res = client.post("/api/today/toggle-item", json={"item_id": p["id"], "completed": True})
+        assert t_res.status_code == 200
+
+    res_after_finish = client.get("/api/today")
+    assert res_after_finish.status_code == 200
+    nba_after_finish = res_after_finish.json()["next_best_action"]
+    assert nba_after_finish is not None
+    assert nba_after_finish["completed"] is False
+
+    # 3. Accept the deferred extra topic -> must be added to Today's Plan and persist
+    accept_res = client.post(f"/api/recommendations/{extra_rec_id}/accept")
+    assert accept_res.status_code == 200
+    assert accept_res.json()["status"] == "accepted"
+
+    res2 = client.get("/api/today")
+    assert res2.status_code == 200
+    data2 = res2.json()
+    assert any(p["id"] == extra_id for p in data2["plan"])
+    assert not any(d["id"] == extra_id for d in data2["deferred"])

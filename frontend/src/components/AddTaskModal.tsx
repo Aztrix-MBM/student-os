@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { X, CheckSquare } from 'lucide-react';
+import React, { useState, useRef } from 'react';
+import { X, CheckSquare, Calendar } from 'lucide-react';
 import { TaskItem, Priority } from '../types';
 
 interface AddTaskModalProps {
@@ -7,6 +7,14 @@ interface AddTaskModalProps {
   onClose: () => void;
   onAddTask: (task: Omit<TaskItem, 'id'>) => void;
   subjectNames: string[];
+}
+
+function getLocalTodayIso(): string {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
 }
 
 export const AddTaskModal: React.FC<AddTaskModalProps> = ({
@@ -18,8 +26,9 @@ export const AddTaskModal: React.FC<AddTaskModalProps> = ({
   const [title, setTitle] = useState('');
   const [subjectName, setSubjectName] = useState(subjectNames[0] || 'Data Structures');
   const [priority, setPriority] = useState<Priority>('medium');
-  const [dueDate, setDueDate] = useState('22 Oct 2026');
+  const [dueDate, setDueDate] = useState<string>(() => getLocalTodayIso());
   const [estimatedMinutes, setEstimatedMinutes] = useState(45);
+  const dateInputRef = useRef<HTMLInputElement>(null);
 
   if (!isOpen) return null;
 
@@ -27,15 +36,24 @@ export const AddTaskModal: React.FC<AddTaskModalProps> = ({
     e.preventDefault();
     if (!title.trim()) return;
 
+    const formattedDueDate = dueDate
+      ? new Date(`${dueDate}T00:00:00`).toLocaleDateString('en-GB', {
+          day: 'numeric',
+          month: 'short',
+          year: 'numeric',
+        })
+      : 'Flexible';
+
     onAddTask({
       title,
       subjectName,
       priority,
-      dueDate,
+      dueDate: formattedDueDate,
       status: 'todo',
       estimatedMinutes: Number(estimatedMinutes) || 45,
     });
     setTitle('');
+    setDueDate(getLocalTodayIso());
     onClose();
   };
 
@@ -150,16 +168,62 @@ export const AddTaskModal: React.FC<AddTaskModalProps> = ({
           </div>
 
           <div>
-            <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '6px' }}>
-              Due Date
-            </label>
-            <input
-              type="text"
-              value={dueDate}
-              onChange={(e) => setDueDate(e.target.value)}
-              placeholder="e.g. 22 Oct 2026"
-              className="clay-input"
-            />
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
+              <label
+                htmlFor="add-task-due-date"
+                style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-primary)' }}
+              >
+                Due Date
+              </label>
+              {dueDate && (
+                <button
+                  type="button"
+                  onClick={() => setDueDate('')}
+                  style={{
+                    background: 'none',
+                    border: 'none',
+                    fontSize: '11px',
+                    fontWeight: 600,
+                    color: 'var(--text-muted)',
+                    cursor: 'pointer',
+                    padding: 0,
+                  }}
+                >
+                  Clear (Flexible)
+                </button>
+              )}
+            </div>
+            <div
+              style={{ position: 'relative', cursor: 'pointer' }}
+              onClick={() => {
+                try {
+                  dateInputRef.current?.showPicker?.();
+                } catch {
+                  dateInputRef.current?.focus();
+                }
+              }}
+            >
+              <Calendar
+                size={16}
+                style={{
+                  position: 'absolute',
+                  left: '14px',
+                  top: '50%',
+                  transform: 'translateY(-50%)',
+                  color: 'var(--text-muted)',
+                  pointerEvents: 'none',
+                }}
+              />
+              <input
+                ref={dateInputRef}
+                id="add-task-due-date"
+                type="date"
+                value={dueDate}
+                onChange={(e) => setDueDate(e.target.value)}
+                className="clay-input"
+                style={{ paddingLeft: '40px', width: '100%', cursor: 'pointer' }}
+              />
+            </div>
           </div>
 
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '10px' }}>

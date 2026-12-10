@@ -15,7 +15,6 @@ export interface UserAuthResponse {
   auth_provider: string;
   college?: string | null;
   semester?: string | null;
-  has_recovery_pin?: boolean;
   is_pro?: boolean;
   pro_until?: string | null;
   created_at: string;
@@ -88,8 +87,7 @@ export async function registerUser(
   name: string,
   email: string,
   password: string,
-  dailyStudyMinutes: number = 180,
-  recoveryPin?: string
+  dailyStudyMinutes: number = 180
 ): Promise<{ ok: boolean; user?: UserAuthResponse; error?: string }> {
   try {
     const response = await fetch(`${API_BASE_URL}/api/auth/register`, {
@@ -104,7 +102,6 @@ export async function registerUser(
         email,
         password,
         daily_study_minutes: dailyStudyMinutes,
-        recovery_pin: recoveryPin?.trim() || undefined,
       }),
     });
 
@@ -196,8 +193,7 @@ export async function requestPasswordReset(email: string): Promise<{
 
 export async function resetPassword(payload: {
   email: string;
-  otp_code?: string;
-  recovery_pin?: string;
+  otp_code: string;
   new_password: string;
 }): Promise<{ ok: boolean; message?: string; error?: string }> {
   try {
@@ -232,27 +228,6 @@ export async function changePassword(
       return { ok: false, error: extractApiError(data, 'Failed to change password.') };
     }
     return { ok: true, message: data?.message || 'Password updated successfully.' };
-  } catch {
-    return { ok: false, error: 'Unable to reach the server right now.' };
-  }
-}
-
-export async function setRecoveryPin(
-  currentPassword: string,
-  recoveryPin: string
-): Promise<{ ok: boolean; user?: UserAuthResponse; error?: string }> {
-  try {
-    const res = await fetch(`${API_BASE_URL}/api/auth/recovery-pin`, {
-      method: 'POST',
-      headers: getAuthHeaders({ 'Content-Type': 'application/json', 'Accept': 'application/json' }),
-      credentials: 'include',
-      body: JSON.stringify({ current_password: currentPassword, recovery_pin: recoveryPin }),
-    });
-    const data = await res.json().catch(() => null);
-    if (!res.ok) {
-      return { ok: false, error: extractApiError(data, 'Failed to save Recovery PIN.') };
-    }
-    return { ok: true, user: data };
   } catch {
     return { ok: false, error: 'Unable to reach the server right now.' };
   }

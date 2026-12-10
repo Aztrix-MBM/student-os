@@ -468,52 +468,8 @@ def test_update_user_profile_study_minutes_and_name():
     assert bad_res.status_code == 422
 
 
-def test_password_reset_with_recovery_pin():
-    """Register with recovery_pin, reset forgotten password via PIN, and verify login."""
-    test_client = TestClient(app)
-    unique_email = f"pin_reset_{uuid.uuid4().hex[:8]}@example.com"
-
-    reg_res = test_client.post("/api/auth/register", json={
-        "name": "Recovery Student",
-        "email": unique_email,
-        "password": "initialPassword123",
-        "recovery_pin": "pin9876",
-    })
-    assert reg_res.status_code == 201
-    assert reg_res.json()["user"]["has_recovery_pin"] is True
-
-    # Wrong recovery PIN must be rejected
-    wrong_res = test_client.post("/api/auth/reset-password", json={
-        "email": unique_email,
-        "recovery_pin": "wrongpin",
-        "new_password": "newPassword456",
-    })
-    assert wrong_res.status_code == 400
-
-    # Valid recovery PIN resets password
-    ok_res = test_client.post("/api/auth/reset-password", json={
-        "email": unique_email,
-        "recovery_pin": "pin9876",
-        "new_password": "newPassword456",
-    })
-    assert ok_res.status_code == 200
-
-    # Old password fails, new password succeeds
-    old_login = test_client.post("/api/auth/login", json={
-        "email": unique_email,
-        "password": "initialPassword123",
-    })
-    assert old_login.status_code == 401
-
-    new_login = test_client.post("/api/auth/login", json={
-        "email": unique_email,
-        "password": "newPassword456",
-    })
-    assert new_login.status_code == 200
-
-
-def test_change_password_and_set_recovery_pin_in_settings():
-    """Authenticated user can set a Recovery PIN and change their password."""
+def test_change_password_in_settings():
+    """Authenticated user can change their password after verifying current password."""
     test_client = TestClient(app)
     unique_email = f"settings_sec_{uuid.uuid4().hex[:8]}@example.com"
 
@@ -523,22 +479,6 @@ def test_change_password_and_set_recovery_pin_in_settings():
         "password": "firstPassword123",
     })
     assert reg_res.status_code == 201
-    assert reg_res.json()["user"]["has_recovery_pin"] is False
-
-    # Wrong current password rejected for recovery PIN setup
-    bad_pin_res = test_client.post("/api/auth/recovery-pin", json={
-        "current_password": "wrongPassword",
-        "recovery_pin": "alpha42",
-    })
-    assert bad_pin_res.status_code == 401
-
-    # Valid current password sets Recovery PIN
-    set_pin_res = test_client.post("/api/auth/recovery-pin", json={
-        "current_password": "firstPassword123",
-        "recovery_pin": "alpha42",
-    })
-    assert set_pin_res.status_code == 200
-    assert set_pin_res.json()["has_recovery_pin"] is True
 
     # Change password validates current password
     bad_pw_res = test_client.post("/api/auth/change-password", json={

@@ -25,16 +25,11 @@ class User(Base):
     semester = Column(String(200), nullable=True)
     pro_until = Column(DateTime(timezone=True), nullable=True)
     syllabus_imports_count = Column(Integer, nullable=False, default=0)
-    recovery_pin_hash = Column(String(255), nullable=True)
     reset_otp_hash = Column(String(255), nullable=True)
     reset_otp_expires_at = Column(DateTime(timezone=True), nullable=True)
 
     created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
     updated_at = Column(DateTime(timezone=True), default=utc_now, onupdate=utc_now, nullable=False)
-
-    @property
-    def has_recovery_pin(self) -> bool:
-        return bool(self.recovery_pin_hash)
 
     @property
     def is_pro(self) -> bool:

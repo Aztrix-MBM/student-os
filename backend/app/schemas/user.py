@@ -27,7 +27,6 @@ class UserResponse(UserBase):
     pro_until: datetime | None = None
     college: Optional[str] = None
     semester: Optional[str] = None
-    has_recovery_pin: bool = False
     created_at: datetime
     updated_at: datetime
 

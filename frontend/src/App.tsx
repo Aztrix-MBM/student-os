@@ -900,11 +900,9 @@ export const App: React.FC = () => {
         isOpen={isSettingsOpen}
         onClose={() => setIsSettingsOpen(false)}
         user={activeUserProfile}
-        hasRecoveryPin={Boolean(currentUser?.has_recovery_pin)}
         isDarkMode={isDarkMode}
         onToggleDarkMode={() => setIsDarkMode(!isDarkMode)}
         onSaveProfile={handleSaveProfile}
-        onRecoveryPinUpdated={(updatedUser) => setCurrentUser(updatedUser)}
         onLogout={handleLogout}
         onOpenPrivacy={() => setIsPrivacyOpen(true)}
         onOpenExamPass={() => setIsExamPassOpen(true)}

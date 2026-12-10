@@ -18,12 +18,10 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onNavigate, onLoginSuccess
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // Forgot Password flow state
+  // Forgot Password (Email OTP) flow state
   const [isResetMode, setIsResetMode] = useState(false);
-  const [resetMethod, setResetMethod] = useState<'pin' | 'otp'>('pin');
   const [otpRequested, setOtpRequested] = useState(false);
   const [otpCode, setOtpCode] = useState('');
-  const [recoveryPin, setRecoveryPin] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmNewPassword, setConfirmNewPassword] = useState('');
 
@@ -65,10 +63,9 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onNavigate, onLoginSuccess
       setInfoMessage(res.message || 'If an account exists for that email, a 6-digit code has been sent.');
     } else {
       setOtpRequested(false);
-      setInfoMessage(
-        'Email OTP is not configured on the server yet. Please switch to the Recovery PIN tab to reset instantly.'
+      setErrorMessage(
+        res.message || 'Password reset email service is not configured on this server yet.'
       );
-      setResetMethod('pin');
     }
   };
 
@@ -85,20 +82,15 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onNavigate, onLoginSuccess
       setErrorMessage('New passwords do not match.');
       return;
     }
-    if (resetMethod === 'otp' && !otpCode.trim()) {
+    if (!otpCode.trim()) {
       setErrorMessage('Please enter the 6-digit reset code sent to your email.');
-      return;
-    }
-    if (resetMethod === 'pin' && !recoveryPin.trim()) {
-      setErrorMessage('Please enter your secret Recovery PIN.');
       return;
     }
 
     setIsSubmitting(true);
     const res = await resetPassword({
       email: email.trim(),
-      otp_code: resetMethod === 'otp' ? otpCode.trim() : undefined,
-      recovery_pin: resetMethod === 'pin' ? recoveryPin.trim() : undefined,
+      otp_code: otpCode.trim(),
       new_password: newPassword,
     });
     setIsSubmitting(false);
@@ -111,7 +103,6 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onNavigate, onLoginSuccess
     setIsResetMode(false);
     setOtpRequested(false);
     setOtpCode('');
-    setRecoveryPin('');
     setNewPassword('');
     setConfirmNewPassword('');
     setPassword('');
@@ -164,7 +155,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onNavigate, onLoginSuccess
           {isResetMode ? 'Reset Your Password' : 'Welcome Back'}
         </div>
         <p style={{ fontSize: '14px', color: 'var(--text-secondary)', marginBottom: '24px' }}>
-          {isResetMode ? 'Recover access using your Recovery PIN or Email OTP' : 'Continue your academic journey'}
+          {isResetMode ? 'Enter the 6-digit OTP code sent to your email' : 'Continue your academic journey'}
         </p>
 
         {errorMessage && (
@@ -235,34 +226,6 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onNavigate, onLoginSuccess
 
         {isResetMode ? (
           <div style={{ textAlign: 'left' }}>
-            {/* Method Switcher Tabs */}
-            <div className="clay-tab-bar" style={{ marginBottom: '16px', display: 'grid', gridTemplateColumns: '1fr 1fr' }}>
-              <button
-                type="button"
-                onClick={() => {
-                  setResetMethod('pin');
-                  setErrorMessage(null);
-                  setInfoMessage(null);
-                }}
-                className={`clay-tab-item ${resetMethod === 'pin' ? 'active' : ''}`}
-                style={{ fontSize: '12px', textAlign: 'center' }}
-              >
-                Recovery PIN
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setResetMethod('otp');
-                  setErrorMessage(null);
-                  setInfoMessage(null);
-                }}
-                className={`clay-tab-item ${resetMethod === 'otp' ? 'active' : ''}`}
-                style={{ fontSize: '12px', textAlign: 'center' }}
-              >
-                Email OTP
-              </button>
-            </div>
-
             <form onSubmit={handleResetSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
               <div>
                 <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '6px' }}>
@@ -282,59 +245,40 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onNavigate, onLoginSuccess
                 </div>
               </div>
 
-              {resetMethod === 'otp' ? (
-                <div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-                    <label style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-primary)' }}>
-                      6-Digit Email Code
-                    </label>
-                    <button
-                      type="button"
-                      onClick={handleSendOtp}
-                      disabled={isSubmitting}
-                      style={{
-                        background: 'none',
-                        border: 'none',
-                        color: '#2A79E2',
-                        fontWeight: 700,
-                        fontSize: '12px',
-                        cursor: 'pointer',
-                        padding: 0,
-                      }}
-                    >
-                      {otpRequested ? 'Resend Code' : 'Send Code to Email'}
-                    </button>
-                  </div>
-                  <div style={{ position: 'relative' }}>
-                    <KeyRound size={17} style={{ position: 'absolute', left: '14px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
-                    <input
-                      type="text"
-                      value={otpCode}
-                      onChange={(e) => setOtpCode(e.target.value)}
-                      placeholder="Enter 6-digit code from email"
-                      className="clay-input"
-                      style={{ paddingLeft: '40px' }}
-                    />
-                  </div>
-                </div>
-              ) : (
-                <div>
-                  <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '6px' }}>
-                    Secret Recovery PIN
+              <div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
+                  <label style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-primary)' }}>
+                    6-Digit Email Code
                   </label>
-                  <div style={{ position: 'relative' }}>
-                    <KeyRound size={17} style={{ position: 'absolute', left: '14px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
-                    <input
-                      type="password"
-                      value={recoveryPin}
-                      onChange={(e) => setRecoveryPin(e.target.value)}
-                      placeholder="Enter your Recovery PIN"
-                      className="clay-input"
-                      style={{ paddingLeft: '40px' }}
-                    />
-                  </div>
+                  <button
+                    type="button"
+                    onClick={handleSendOtp}
+                    disabled={isSubmitting}
+                    style={{
+                      background: 'none',
+                      border: 'none',
+                      color: '#2A79E2',
+                      fontWeight: 700,
+                      fontSize: '12px',
+                      cursor: 'pointer',
+                      padding: 0,
+                    }}
+                  >
+                    {otpRequested ? 'Resend Code' : 'Send Code to Email'}
+                  </button>
                 </div>
-              )}
+                <div style={{ position: 'relative' }}>
+                  <KeyRound size={17} style={{ position: 'absolute', left: '14px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
+                  <input
+                    type="text"
+                    value={otpCode}
+                    onChange={(e) => setOtpCode(e.target.value)}
+                    placeholder="Enter 6-digit code from email"
+                    className="clay-input"
+                    style={{ paddingLeft: '40px' }}
+                  />
+                </div>
+              </div>
 
               <div>
                 <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '6px' }}>

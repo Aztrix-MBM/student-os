@@ -400,3 +400,6 @@ def test_accept_deferred_recommendation_adds_to_today_plan():
     data2 = res2.json()
     assert any(p["id"] == extra_id for p in data2["plan"])
     assert not any(d["id"] == extra_id for d in data2["deferred"])
+    accepted_entry = next(p for p in data2["plan"] if p["id"] == extra_id)
+    assert accepted_entry["accepted"] is True
+    assert data2["next_best_action"] is None or data2["next_best_action"]["id"] != extra_id

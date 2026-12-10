@@ -259,6 +259,10 @@ def get_today_plan(
             or (item_type == "topic" and target_id in reviewed_today_topic_ids)
             or (item_type == "task" and target_id in completed_task_ids)
         )
+        is_accepted = bool(
+            target_id in accepted_rec_targets
+            or (rec.accepted_at is not None and rec.dismissed_at is None)
+        )
 
         return PlanItem(
             id=target_id,
@@ -270,6 +274,7 @@ def get_today_plan(
             subject_id=sub_id,
             subject_name=sub_name,
             completed=is_completed,
+            accepted=is_accepted,
             recommendation_id=rec.id,
         )
 
@@ -292,6 +297,7 @@ def get_today_plan(
                     or (t_type == "topic" and t_id in reviewed_today_topic_ids)
                     or (t_type == "task" and t_id in completed_task_ids)
                 )
+                is_acc = bool(t_id in accepted_rec_targets or raw_item.get("accepted"))
                 reasons = [ReasonItem(**r) for r in raw_item.get("reasons", [])]
                 saved_items.append(
                     PlanItem(
@@ -304,6 +310,7 @@ def get_today_plan(
                         subject_id=raw_item.get("subject_id"),
                         subject_name=raw_item.get("subject_name"),
                         completed=is_done,
+                        accepted=is_acc,
                         recommendation_id=raw_item.get("recommendation_id"),
                     )
                 )
@@ -329,7 +336,7 @@ def get_today_plan(
 
     # Ensure any extra topics/tasks explicitly accepted today are always included in Today's Plan
     plan_ids_set = {p.id for p in plan_items if p}
-    for cand in engine_plan.get("deferred", []):
+    for cand in engine_plan.get("plan", []) + engine_plan.get("deferred", []):
         if (
             cand
             and cand.get("id") in accepted_rec_targets
@@ -348,13 +355,17 @@ def get_today_plan(
         if c and c.get("id") not in existing_item_ids and c.get("id") not in dismissed_rec_targets
     ]
 
-    # Pick Next Best Action: first uncompleted plan item, else next uncompleted extra suggestion, else fallback
+    # Pick Next Best Action: first uncompleted & unaccepted plan item,
+    # else next uncompleted extra suggestion, else remaining uncompleted item
     uncompleted = [p for p in plan_items if p and not p.completed]
-    uncompleted_deferred = [d for d in deferred_items if d and not d.completed]
-    if uncompleted:
-        next_best_action = uncompleted[0]
+    uncompleted_unaccepted = [p for p in uncompleted if not p.accepted]
+    uncompleted_deferred = [d for d in deferred_items if d and not d.completed and not d.accepted]
+    if uncompleted_unaccepted:
+        next_best_action = uncompleted_unaccepted[0]
     elif uncompleted_deferred:
         next_best_action = uncompleted_deferred[0]
+    elif uncompleted:
+        next_best_action = uncompleted[0]
     elif plan_items:
         next_best_action = plan_items[0]
     else:
@@ -481,14 +492,20 @@ def accept_recommendation(
                     "subject_id": sub_id,
                     "subject_name": sub_name,
                     "completed": False,
+                    "accepted": True,
                     "recommendation_id": rec.id,
                 })
-                data["plan"] = plan_list
-                if isinstance(data.get("workload"), dict):
-                    data["workload"]["planned_minutes"] = sum(
-                        p.get("minutes", 25) for p in plan_list
-                    )
-                existing_daily.items_json = json.dumps(data)
+            else:
+                for itm in plan_list:
+                    if itm.get("id") == rec.target_id:
+                        itm["accepted"] = True
+
+            data["plan"] = plan_list
+            if isinstance(data.get("workload"), dict):
+                data["workload"]["planned_minutes"] = sum(
+                    p.get("minutes", 25) for p in plan_list
+                )
+            existing_daily.items_json = json.dumps(data)
         except Exception:
             pass
 

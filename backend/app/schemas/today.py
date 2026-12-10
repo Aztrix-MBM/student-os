@@ -18,6 +18,7 @@ class PlanItem(BaseModel):
     subject_id: Optional[str] = None
     subject_name: Optional[str] = None
     completed: bool = False
+    accepted: bool = False
     recommendation_id: Optional[str] = None
 
 

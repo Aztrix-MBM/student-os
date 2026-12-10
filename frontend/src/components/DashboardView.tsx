@@ -71,6 +71,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const [streak, setStreak] = useState<ApiStreak | null>(null);
   const [isLoadingPlan, setIsLoadingPlan] = useState<boolean>(true);
   const [dismissedIds, setDismissedIds] = useState<Set<string>>(new Set());
+  const [acceptedIds, setAcceptedIds] = useState<Set<string>>(new Set());
   const [completedPlanIds, setCompletedPlanIds] = useState<Set<string>>(() => {
     try {
       const saved = localStorage.getItem(`student_os_completed_${user.id}_${todayDateStr}`);
@@ -161,9 +162,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     await loadPlan(true);
   };
 
-  // Handle recommendation accept — adds item to Today's Study Plan and syncs with backend
+  // Handle recommendation accept — adds item to Today's Study Plan, removes from suggestion, and syncs with backend
   const handleAcceptRec = async (recId: string, itemId: string, e: React.MouseEvent) => {
     e.stopPropagation();
+
+    const nextAccepted = new Set(acceptedIds).add(itemId);
+    setAcceptedIds(nextAccepted);
 
     const targetItem =
       (todayPlan?.next_best_action?.id === itemId ? todayPlan.next_best_action : null) ||
@@ -175,12 +179,26 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         if (!prev) return prev;
         const alreadyInPlan = prev.plan.some((p) => p.id === itemId);
         const updatedPlan = alreadyInPlan
-          ? prev.plan
-          : [...prev.plan, { ...targetItem, completed: false }];
+          ? prev.plan.map((p) => (p.id === itemId ? { ...p, accepted: true } : p))
+          : [...prev.plan, { ...targetItem, completed: false, accepted: true }];
         const updatedDeferred = (prev.deferred || []).filter((d) => d.id !== itemId);
         const addedMinutes = alreadyInPlan ? 0 : targetItem.minutes || 25;
+
+        // Immediately advance Next Best Action to the next unaccepted suggestion if one exists
+        let nextNba: ApiPlanItem | undefined = prev.next_best_action;
+        if (prev.next_best_action?.id === itemId) {
+          const nextFromPlan = updatedPlan.find(
+            (p) => !p.completed && !completedPlanIds.has(p.id) && !dismissedIds.has(p.id) && !nextAccepted.has(p.id) && !p.accepted
+          );
+          const nextFromDeferred = updatedDeferred.find(
+            (d) => !d.completed && !dismissedIds.has(d.id) && !nextAccepted.has(d.id) && !d.accepted
+          );
+          nextNba = nextFromPlan || nextFromDeferred || undefined;
+        }
+
         return {
           ...prev,
+          next_best_action: nextNba,
           plan: updatedPlan,
           deferred: updatedDeferred,
           workload: {
@@ -244,9 +262,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     ? Math.min(100, Math.round((completedCount / activePlanItems.length) * 100))
     : 0;
 
-  const nba = todayPlan?.next_best_action && !dismissedIds.has(todayPlan.next_best_action.id)
-    ? todayPlan.next_best_action
-    : null;
+  const nba =
+    todayPlan?.next_best_action &&
+    !dismissedIds.has(todayPlan.next_best_action.id) &&
+    !acceptedIds.has(todayPlan.next_best_action.id) &&
+    !todayPlan.next_best_action.accepted
+      ? todayPlan.next_best_action
+      : null;
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '22px' }} className="animate-fade-in">

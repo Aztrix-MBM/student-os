@@ -810,6 +810,7 @@ export interface ApiPlanItem {
   subject_id?: string;
   subject_name?: string;
   completed?: boolean;
+  accepted?: boolean;
   recommendation_id?: string;
 }
 

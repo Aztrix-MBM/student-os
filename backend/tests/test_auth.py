@@ -516,6 +516,8 @@ def test_forgot_password_email_otp_flow(monkeypatch):
     assert reg_res.status_code == 201
 
     # Unconfigured email returns email_configured=False cleanly
+    monkeypatch.setattr(settings, "BREVO_API_KEY", "")
+    monkeypatch.setattr(settings, "BREVO_FROM_EMAIL", "")
     monkeypatch.setattr(settings, "RESEND_API_KEY", "")
     monkeypatch.setattr(settings, "SMTP_HOST", "")
     monkeypatch.setattr(settings, "SMTP_USER", "")

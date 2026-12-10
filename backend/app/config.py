@@ -27,7 +27,10 @@ class Settings(BaseSettings):
     UPI_PAYEE_NAME: str = ""
     ADMIN_EMAILS: str = ""
 
-    # Password Reset Email Configuration (Resend API or SMTP)
+    # Password Reset Email Configuration (Brevo HTTPS API, Resend API, or SMTP)
+    BREVO_API_KEY: str = ""
+    BREVO_FROM_EMAIL: str = ""
+    BREVO_FROM_NAME: str = "Student OS"
     RESEND_API_KEY: str = ""
     RESEND_FROM_EMAIL: str = "Student OS <onboarding@resend.dev>"
     SMTP_HOST: str = ""
@@ -45,7 +48,8 @@ class Settings(BaseSettings):
     @property
     def email_reset_configured(self) -> bool:
         return bool(
-            self.RESEND_API_KEY.strip()
+            (self.BREVO_API_KEY.strip() and self.BREVO_FROM_EMAIL.strip())
+            or self.RESEND_API_KEY.strip()
             or (self.SMTP_HOST.strip() and self.SMTP_USER.strip() and self.SMTP_PASSWORD.strip())
         )
 

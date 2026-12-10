@@ -1,12 +1,24 @@
+import secrets
+from datetime import datetime, timedelta, timezone
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from sqlalchemy.orm import Session
 from app.database import get_db
 from app.models.user import User
-from app.schemas.auth import UserRegister, UserLogin, AuthResponse
+from app.schemas.auth import (
+    UserRegister,
+    UserLogin,
+    AuthResponse,
+    ForgotPasswordRequest,
+    ForgotPasswordResponse,
+    ResetPasswordRequest,
+    ChangePasswordRequest,
+    SetRecoveryPinRequest,
+)
 from app.schemas.user import UserResponse, UserUpdate
 from app.security.auth import hash_password, verify_password, create_access_token, DUMMY_PASSWORD_HASH
 from app.security.deps import get_current_user
 from app.security.rate_limiter import auth_rate_limiter
+from app.services.email_service import send_password_reset_email
 from app.config import settings
 from app.analytics import log_event
 
@@ -35,12 +47,14 @@ def register_user(
         )
 
     hashed_pw = hash_password(payload.password)
+    hashed_pin = hash_password(payload.recovery_pin) if payload.recovery_pin else None
     user = User(
         name=payload.name.strip(),
         email=normalized_email,
         password_hash=hashed_pw,
         auth_provider="local",
         daily_study_minutes=payload.daily_study_minutes,
+        recovery_pin_hash=hashed_pin,
     )
     db.add(user)
     db.commit()
@@ -160,6 +174,135 @@ def update_authenticated_user(
     if payload.semester is not None:
         current_user.semester = payload.semester.strip()
 
+    db.commit()
+    db.refresh(current_user)
+    return UserResponse.model_validate(current_user)
+
+
+@router.post("/auth/forgot-password", response_model=ForgotPasswordResponse, status_code=status.HTTP_200_OK)
+def forgot_password(
+    payload: ForgotPasswordRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+):
+    """
+    Initiates password reset via email OTP when an email provider is configured.
+    Returns email_configured status without leaking whether an account exists.
+    """
+    auth_rate_limiter.check_password_reset(request, email=payload.email)
+
+    if not settings.email_reset_configured:
+        return ForgotPasswordResponse(
+            message="Email reset is not configured on this server yet. Please use your Recovery PIN instead.",
+            email_configured=False,
+        )
+
+    normalized_email = payload.email.lower().strip()
+    user = db.query(User).filter(User.email == normalized_email).first()
+
+    if user:
+        otp_code = f"{secrets.randbelow(900000) + 100000}"
+        user.reset_otp_hash = hash_password(otp_code)
+        user.reset_otp_expires_at = datetime.now(timezone.utc) + timedelta(minutes=15)
+        db.commit()
+        send_password_reset_email(user.email, user.name, otp_code)
+
+    return ForgotPasswordResponse(
+        message="If an account exists for that email, a 6-digit reset code has been sent.",
+        email_configured=True,
+    )
+
+
+@router.post("/auth/reset-password", status_code=status.HTTP_200_OK)
+def reset_password(
+    payload: ResetPasswordRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+):
+    """
+    Resets a forgotten password after verifying either a valid 6-digit email OTP
+    or the user's pre-configured secret Recovery PIN.
+    """
+    auth_rate_limiter.check_password_reset(request, email=payload.email)
+
+    otp_val = payload.otp_code.strip() if payload.otp_code else ""
+    pin_val = payload.recovery_pin.strip() if payload.recovery_pin else ""
+    if not otp_val and not pin_val:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Please provide either an email reset code or your recovery PIN.",
+        )
+
+    normalized_email = payload.email.lower().strip()
+    user = db.query(User).filter(User.email == normalized_email).first()
+
+    if not user:
+        verify_password(otp_val or pin_val, DUMMY_PASSWORD_HASH)
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid email, reset code, or recovery PIN.",
+        )
+
+    verified = False
+    now = datetime.now(timezone.utc)
+
+    if otp_val and user.reset_otp_hash and user.reset_otp_expires_at:
+        exp = user.reset_otp_expires_at
+        if exp.tzinfo is None:
+            exp = exp.replace(tzinfo=timezone.utc)
+        if exp >= now and verify_password(otp_val, user.reset_otp_hash):
+            verified = True
+
+    if not verified and pin_val and user.recovery_pin_hash:
+        if verify_password(pin_val, user.recovery_pin_hash):
+            verified = True
+
+    if not verified:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid email, reset code, or recovery PIN.",
+        )
+
+    user.password_hash = hash_password(payload.new_password)
+    user.reset_otp_hash = None
+    user.reset_otp_expires_at = None
+    db.commit()
+
+    return {"message": "Password reset successful. You can now log in with your new password."}
+
+
+@router.post("/auth/change-password", status_code=status.HTTP_200_OK)
+def change_password(
+    payload: ChangePasswordRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Changes password for the currently authenticated student after verifying current password."""
+    if not current_user.password_hash or not verify_password(payload.current_password, current_user.password_hash):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Current password is incorrect.",
+        )
+
+    current_user.password_hash = hash_password(payload.new_password)
+    db.commit()
+    return {"message": "Password updated successfully."}
+
+
+@router.post("/auth/recovery-pin", response_model=UserResponse, status_code=status.HTTP_200_OK)
+def set_recovery_pin(
+    payload: SetRecoveryPinRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Sets or updates the secret Recovery PIN for the authenticated student."""
+    if not current_user.password_hash or not verify_password(payload.current_password, current_user.password_hash):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Current password is incorrect.",
+        )
+
+    current_user.recovery_pin_hash = hash_password(payload.recovery_pin)
     db.commit()
     db.refresh(current_user)
     return UserResponse.model_validate(current_user)

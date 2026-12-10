@@ -15,6 +15,7 @@ export interface UserAuthResponse {
   auth_provider: string;
   college?: string | null;
   semester?: string | null;
+  has_recovery_pin?: boolean;
   is_pro?: boolean;
   pro_until?: string | null;
   created_at: string;
@@ -71,6 +72,15 @@ export async function checkBackendHealth(): Promise<{
   }
 }
 
+function extractApiError(data: any, fallback: string): string {
+  const errDetail = data?.detail;
+  if (typeof errDetail === 'string') return errDetail;
+  if (Array.isArray(errDetail) && errDetail.length > 0) {
+    return errDetail.map((d: any) => d.msg || JSON.stringify(d)).join(', ');
+  }
+  return data?.message || data?.error || fallback;
+}
+
 /**
  * Register a new user and receive httpOnly JWT cookie & token backup.
  */
@@ -78,7 +88,8 @@ export async function registerUser(
   name: string,
   email: string,
   password: string,
-  dailyStudyMinutes: number = 180
+  dailyStudyMinutes: number = 180,
+  recoveryPin?: string
 ): Promise<{ ok: boolean; user?: UserAuthResponse; error?: string }> {
   try {
     const response = await fetch(`${API_BASE_URL}/api/auth/register`, {
@@ -93,18 +104,13 @@ export async function registerUser(
         email,
         password,
         daily_study_minutes: dailyStudyMinutes,
+        recovery_pin: recoveryPin?.trim() || undefined,
       }),
     });
 
     const data = await response.json().catch(() => null);
     if (!response.ok) {
-      const errDetail = data?.detail;
-      const formattedError = typeof errDetail === 'string'
-        ? errDetail
-        : Array.isArray(errDetail) && errDetail.length > 0
-          ? errDetail.map((d: any) => d.msg || JSON.stringify(d)).join(', ')
-          : data?.message || data?.error || 'Registration failed.';
-      return { ok: false, error: formattedError };
+      return { ok: false, error: extractApiError(data, 'Registration failed.') };
     }
 
     if (data?.token) {
@@ -143,13 +149,7 @@ export async function loginUser(
 
     const data = await response.json().catch(() => null);
     if (!response.ok) {
-      const errDetail = data?.detail;
-      const formattedError = typeof errDetail === 'string'
-        ? errDetail
-        : Array.isArray(errDetail) && errDetail.length > 0
-          ? errDetail.map((d: any) => d.msg || JSON.stringify(d)).join(', ')
-          : data?.message || data?.error || 'Invalid email or password.';
-      return { ok: false, error: formattedError };
+      return { ok: false, error: extractApiError(data, 'Invalid email or password.') };
     }
 
     if (data?.token) {
@@ -165,6 +165,96 @@ export async function loginUser(
         ? 'You appear to be offline. Please check your internet connection.'
         : 'Unable to reach the server right now. Please try again in a few seconds.',
     };
+  }
+}
+
+export async function requestPasswordReset(email: string): Promise<{
+  ok: boolean;
+  emailConfigured?: boolean;
+  message?: string;
+  error?: string;
+}> {
+  try {
+    const res = await fetch(`${API_BASE_URL}/api/auth/forgot-password`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+      body: JSON.stringify({ email }),
+    });
+    const data = await res.json().catch(() => null);
+    if (!res.ok) {
+      return { ok: false, error: extractApiError(data, 'Failed to request password reset.') };
+    }
+    return {
+      ok: true,
+      emailConfigured: Boolean(data?.email_configured),
+      message: data?.message,
+    };
+  } catch {
+    return { ok: false, error: 'Unable to reach the server right now. Please try again shortly.' };
+  }
+}
+
+export async function resetPassword(payload: {
+  email: string;
+  otp_code?: string;
+  recovery_pin?: string;
+  new_password: string;
+}): Promise<{ ok: boolean; message?: string; error?: string }> {
+  try {
+    const res = await fetch(`${API_BASE_URL}/api/auth/reset-password`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json().catch(() => null);
+    if (!res.ok) {
+      return { ok: false, error: extractApiError(data, 'Password reset failed.') };
+    }
+    return { ok: true, message: data?.message || 'Password reset successful!' };
+  } catch {
+    return { ok: false, error: 'Unable to reach the server right now. Please try again shortly.' };
+  }
+}
+
+export async function changePassword(
+  currentPassword: string,
+  newPassword: string
+): Promise<{ ok: boolean; message?: string; error?: string }> {
+  try {
+    const res = await fetch(`${API_BASE_URL}/api/auth/change-password`, {
+      method: 'POST',
+      headers: getAuthHeaders({ 'Content-Type': 'application/json', 'Accept': 'application/json' }),
+      credentials: 'include',
+      body: JSON.stringify({ current_password: currentPassword, new_password: newPassword }),
+    });
+    const data = await res.json().catch(() => null);
+    if (!res.ok) {
+      return { ok: false, error: extractApiError(data, 'Failed to change password.') };
+    }
+    return { ok: true, message: data?.message || 'Password updated successfully.' };
+  } catch {
+    return { ok: false, error: 'Unable to reach the server right now.' };
+  }
+}
+
+export async function setRecoveryPin(
+  currentPassword: string,
+  recoveryPin: string
+): Promise<{ ok: boolean; user?: UserAuthResponse; error?: string }> {
+  try {
+    const res = await fetch(`${API_BASE_URL}/api/auth/recovery-pin`, {
+      method: 'POST',
+      headers: getAuthHeaders({ 'Content-Type': 'application/json', 'Accept': 'application/json' }),
+      credentials: 'include',
+      body: JSON.stringify({ current_password: currentPassword, recovery_pin: recoveryPin }),
+    });
+    const data = await res.json().catch(() => null);
+    if (!res.ok) {
+      return { ok: false, error: extractApiError(data, 'Failed to save Recovery PIN.') };
+    }
+    return { ok: true, user: data };
+  } catch {
+    return { ok: false, error: 'Unable to reach the server right now.' };
   }
 }
 

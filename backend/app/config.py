@@ -27,11 +27,27 @@ class Settings(BaseSettings):
     UPI_PAYEE_NAME: str = ""
     ADMIN_EMAILS: str = ""
 
+    # Password Reset Email Configuration (Resend API or SMTP)
+    RESEND_API_KEY: str = ""
+    RESEND_FROM_EMAIL: str = "Student OS <onboarding@resend.dev>"
+    SMTP_HOST: str = ""
+    SMTP_PORT: int = 587
+    SMTP_USER: str = ""
+    SMTP_PASSWORD: str = ""
+    SMTP_FROM_EMAIL: str = ""
+
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",
         extra="ignore"
     )
+
+    @property
+    def email_reset_configured(self) -> bool:
+        return bool(
+            self.RESEND_API_KEY.strip()
+            or (self.SMTP_HOST.strip() and self.SMTP_USER.strip() and self.SMTP_PASSWORD.strip())
+        )
 
     @property
     def allowed_origins(self) -> List[str]:

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Zap, Lock, Mail, User, ArrowRight, AlertCircle } from 'lucide-react';
+import { Zap, Lock, Mail, User, ArrowRight, AlertCircle, KeyRound } from 'lucide-react';
 import { ScreenView } from '../types';
 import { registerUser, UserAuthResponse } from '../lib/api';
 
@@ -13,6 +13,7 @@ export const SignUpPage: React.FC<SignUpPageProps> = ({ onNavigate, onSignUpSucc
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [recoveryPin, setRecoveryPin] = useState('');
   const [isAdult, setIsAdult] = useState(false);
   const [agreeTerms, setAgreeTerms] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -30,6 +31,10 @@ export const SignUpPage: React.FC<SignUpPageProps> = ({ onNavigate, onSignUpSucc
       setErrorMessage('Passwords do not match.');
       return;
     }
+    if (recoveryPin.trim() && (recoveryPin.trim().length < 4 || recoveryPin.trim().length > 20)) {
+      setErrorMessage('Recovery PIN must be between 4 and 20 characters.');
+      return;
+    }
     if (!isAdult) {
       setErrorMessage('You must confirm that you are 18 years of age or older to register.');
       return;
@@ -40,7 +45,7 @@ export const SignUpPage: React.FC<SignUpPageProps> = ({ onNavigate, onSignUpSucc
     }
 
     setIsSubmitting(true);
-    const result = await registerUser(name, email, password, 180);
+    const result = await registerUser(name, email, password, 180, recoveryPin);
     setIsSubmitting(false);
 
     if (result.ok && result.user) {
@@ -185,6 +190,23 @@ export const SignUpPage: React.FC<SignUpPageProps> = ({ onNavigate, onSignUpSucc
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 placeholder="Confirm your password"
+                className="clay-input"
+                style={{ paddingLeft: '40px' }}
+              />
+            </div>
+          </div>
+
+          <div>
+            <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '5px' }}>
+              Secret Recovery PIN <span style={{ fontWeight: 500, color: 'var(--text-muted)' }}>(Recommended for Forgot Password)</span>
+            </label>
+            <div style={{ position: 'relative' }}>
+              <KeyRound size={17} style={{ position: 'absolute', left: '14px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
+              <input
+                type="password"
+                value={recoveryPin}
+                onChange={(e) => setRecoveryPin(e.target.value)}
+                placeholder="4–8 digits (e.g. 2580) to recover account"
                 className="clay-input"
                 style={{ paddingLeft: '40px' }}
               />

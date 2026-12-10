@@ -14,6 +14,8 @@ import {
   Send,
   Zap,
   MessageSquare,
+  Lock,
+  KeyRound,
 } from 'lucide-react';
 import { UserProfile } from '../types';
 import {
@@ -21,6 +23,9 @@ import {
   updateNotificationPreferences,
   testSendNotification,
   deleteAccount,
+  changePassword,
+  setRecoveryPin,
+  UserAuthResponse,
   ApiNotificationPreferences,
 } from '../lib/api';
 import { usePWAInstall, requestPushNotificationPermission } from '../lib/pwa';
@@ -42,6 +47,8 @@ interface SettingsModalProps {
   onOpenPrivacy?: () => void;
   onOpenExamPass?: () => void;
   onAccountDeleted?: () => void;
+  hasRecoveryPin?: boolean;
+  onRecoveryPinUpdated?: (user: UserAuthResponse) => void;
 }
 
 export const SettingsModal: React.FC<SettingsModalProps> = ({
@@ -55,6 +62,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onOpenPrivacy,
   onOpenExamPass,
   onAccountDeleted,
+  hasRecoveryPin = false,
+  onRecoveryPinUpdated,
 }) => {
   const [activeTab, setActiveTab] = useState<'profile' | 'study' | 'notifications' | 'security'>('profile');
   const [name, setName] = useState(user.name);
@@ -69,6 +78,23 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [deleteConfirmText, setDeleteConfirmText] = useState<string>('');
   const [isDeletingAccount, setIsDeletingAccount] = useState<boolean>(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+
+  // Password Change & Recovery PIN State
+  const [curPwForChange, setCurPwForChange] = useState('');
+  const [newPwForChange, setNewPwForChange] = useState('');
+  const [confirmPwForChange, setConfirmPwForChange] = useState('');
+  const [pwChangeStatus, setPwChangeStatus] = useState<{ ok: boolean; msg: string } | null>(null);
+  const [isChangingPw, setIsChangingPw] = useState(false);
+
+  const [curPwForPin, setCurPwForPin] = useState('');
+  const [newRecoveryPin, setNewRecoveryPin] = useState('');
+  const [pinStatus, setPinStatus] = useState<{ ok: boolean; msg: string } | null>(null);
+  const [isSavingPin, setIsSavingPin] = useState(false);
+  const [localHasPin, setLocalHasPin] = useState(hasRecoveryPin);
+
+  useEffect(() => {
+    setLocalHasPin(hasRecoveryPin);
+  }, [hasRecoveryPin]);
 
   // Phase 8 PWA & Notification State
   const { canInstall, isInstalled, promptInstall } = usePWAInstall();
@@ -726,6 +752,184 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>7 Days Rolling</span>
                   </div>
                 </div>
+              </div>
+
+              {/* Change Password Card */}
+              <div
+                className="clay-card-flat"
+                style={{
+                  padding: '16px',
+                  borderRadius: '16px',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '10px',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <Lock size={16} color="var(--sky-text)" />
+                  <div style={{ fontSize: '13px', fontWeight: 700, color: 'var(--text-primary)' }}>
+                    Change Password
+                  </div>
+                </div>
+
+                <input
+                  type="password"
+                  value={curPwForChange}
+                  onChange={(e) => setCurPwForChange(e.target.value)}
+                  placeholder="Current password"
+                  className="clay-input"
+                  style={{ height: '38px', fontSize: '13px' }}
+                />
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+                  <input
+                    type="password"
+                    value={newPwForChange}
+                    onChange={(e) => setNewPwForChange(e.target.value)}
+                    placeholder="New password (min 8 chars)"
+                    className="clay-input"
+                    style={{ height: '38px', fontSize: '13px' }}
+                  />
+                  <input
+                    type="password"
+                    value={confirmPwForChange}
+                    onChange={(e) => setConfirmPwForChange(e.target.value)}
+                    placeholder="Confirm new password"
+                    className="clay-input"
+                    style={{ height: '38px', fontSize: '13px' }}
+                  />
+                </div>
+
+                {pwChangeStatus && (
+                  <div
+                    style={{
+                      fontSize: '12px',
+                      fontWeight: 600,
+                      color: pwChangeStatus.ok ? 'var(--mint-text)' : 'var(--coral-text)',
+                    }}
+                  >
+                    {pwChangeStatus.msg}
+                  </div>
+                )}
+
+                <button
+                  type="button"
+                  disabled={isChangingPw}
+                  onClick={async () => {
+                    setPwChangeStatus(null);
+                    if (!curPwForChange || newPwForChange.length < 8) {
+                      setPwChangeStatus({ ok: false, msg: 'Enter current password and at least 8 chars for new password.' });
+                      return;
+                    }
+                    if (newPwForChange !== confirmPwForChange) {
+                      setPwChangeStatus({ ok: false, msg: 'New passwords do not match.' });
+                      return;
+                    }
+                    setIsChangingPw(true);
+                    const res = await changePassword(curPwForChange, newPwForChange);
+                    setIsChangingPw(false);
+                    if (res.ok) {
+                      setCurPwForChange('');
+                      setNewPwForChange('');
+                      setConfirmPwForChange('');
+                      setPwChangeStatus({ ok: true, msg: res.message || 'Password updated successfully!' });
+                    } else {
+                      setPwChangeStatus({ ok: false, msg: res.error || 'Failed to update password.' });
+                    }
+                  }}
+                  className="clay-btn clay-btn-dark"
+                  style={{ padding: '8px 14px', fontSize: '12px', alignSelf: 'flex-start' }}
+                >
+                  {isChangingPw ? 'Updating...' : 'Update Password'}
+                </button>
+              </div>
+
+              {/* Secret Recovery PIN Card */}
+              <div
+                className="clay-card-flat"
+                style={{
+                  padding: '16px',
+                  borderRadius: '16px',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '10px',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <KeyRound size={16} color="var(--lavender-text)" />
+                    <div style={{ fontSize: '13px', fontWeight: 700, color: 'var(--text-primary)' }}>
+                      Forgot-Password Recovery PIN
+                    </div>
+                  </div>
+                  <span
+                    className={localHasPin ? 'clay-pill-mint' : 'clay-card-flat'}
+                    style={{ fontSize: '10px', fontWeight: 700, padding: '2px 8px', borderRadius: '9999px' }}
+                  >
+                    {localHasPin ? 'Configured' : 'Not Set'}
+                  </span>
+                </div>
+                <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+                  Set a secret 4–8 digit PIN to reset your password anytime on the login screen without waiting for email.
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+                  <input
+                    type="password"
+                    value={curPwForPin}
+                    onChange={(e) => setCurPwForPin(e.target.value)}
+                    placeholder="Current password"
+                    className="clay-input"
+                    style={{ height: '38px', fontSize: '13px' }}
+                  />
+                  <input
+                    type="password"
+                    value={newRecoveryPin}
+                    onChange={(e) => setNewRecoveryPin(e.target.value)}
+                    placeholder="New 4–8 digit PIN"
+                    className="clay-input"
+                    style={{ height: '38px', fontSize: '13px' }}
+                  />
+                </div>
+
+                {pinStatus && (
+                  <div
+                    style={{
+                      fontSize: '12px',
+                      fontWeight: 600,
+                      color: pinStatus.ok ? 'var(--mint-text)' : 'var(--coral-text)',
+                    }}
+                  >
+                    {pinStatus.msg}
+                  </div>
+                )}
+
+                <button
+                  type="button"
+                  disabled={isSavingPin}
+                  onClick={async () => {
+                    setPinStatus(null);
+                    if (!curPwForPin || newRecoveryPin.trim().length < 4) {
+                      setPinStatus({ ok: false, msg: 'Enter current password and a 4–20 character Recovery PIN.' });
+                      return;
+                    }
+                    setIsSavingPin(true);
+                    const res = await setRecoveryPin(curPwForPin, newRecoveryPin.trim());
+                    setIsSavingPin(false);
+                    if (res.ok && res.user) {
+                      setCurPwForPin('');
+                      setNewRecoveryPin('');
+                      setLocalHasPin(true);
+                      onRecoveryPinUpdated?.(res.user);
+                      setPinStatus({ ok: true, msg: 'Secret Recovery PIN saved securely!' });
+                    } else {
+                      setPinStatus({ ok: false, msg: res.error || 'Failed to save Recovery PIN.' });
+                    }
+                  }}
+                  className="clay-btn clay-btn-light"
+                  style={{ padding: '8px 14px', fontSize: '12px', fontWeight: 700, alignSelf: 'flex-start' }}
+                >
+                  {isSavingPin ? 'Saving PIN...' : localHasPin ? 'Update Recovery PIN' : 'Save Recovery PIN'}
+                </button>
               </div>
 
               {onOpenExamPass && (

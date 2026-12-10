@@ -82,6 +82,26 @@ class InMemoryRateLimiter:
             ip_key = f"register:ip:{client_ip}"
             self._check_key(ip_key, max_requests=20, now=now)
 
+    def check_password_reset(self, request: Request, email: Optional[str] = None) -> None:
+        """
+        Password reset limits:
+        1) 5 attempts per minute per (IP + email)
+        2) 15 attempts per minute per IP
+        """
+        if not self.enabled:
+            return
+
+        now = time.time()
+        client_ip = self.get_client_ip(request)
+
+        with self._lock:
+            if email:
+                normalized_email = email.lower().strip()
+                combo_key = f"pwreset:combo:{client_ip}:{normalized_email}"
+                self._check_key(combo_key, max_requests=5, now=now)
+            ip_key = f"pwreset:ip:{client_ip}"
+            self._check_key(ip_key, max_requests=15, now=now)
+
     def check_ai(self, request: Request, user_id: Optional[str] = None) -> None:
         """
         AI Syllabus extraction limit:

@@ -81,6 +81,7 @@ git push -u origin master
    - `JWT_SECRET` = A random 32-character secret string
    - `FRONTEND_ORIGINS` = `http://localhost:5173,https://*.vercel.app`
    - `APP_ENV` = `production`
+   - `COOKIE_SECURE` = `true` *(Required when `APP_ENV=production`)*
 6. Click **"Create Web Service"**.
 7. Once deployed, Render will give you a public URL, for example:
    `https://student-os-api.onrender.com`

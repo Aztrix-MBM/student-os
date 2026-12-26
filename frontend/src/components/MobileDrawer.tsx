@@ -8,12 +8,12 @@ import {
   Layers,
   Settings,
   ChevronRight,
-  Zap,
   X,
   LogOut,
   Shield,
 } from 'lucide-react';
 import { ScreenView } from '../types';
+import { BrandLogo } from './BrandLogo';
 
 interface MobileDrawerProps {
   isOpen: boolean;
@@ -129,21 +129,7 @@ export const MobileDrawer: React.FC<MobileDrawerProps> = ({
                 cursor: 'pointer',
               }}
             >
-              <div
-                style={{
-                  width: '38px',
-                  height: '38px',
-                  borderRadius: '12px',
-                  backgroundColor: 'var(--dark-pill-bg)',
-                  color: '#FFFFFF',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  boxShadow: '3px 4px 10px rgba(0, 0, 0, 0.2)',
-                }}
-              >
-                <Zap size={20} fill="#FFB800" stroke="#FFB800" />
-              </div>
+              <BrandLogo size={38} borderRadius={12} />
               <div>
                 <div style={{ fontSize: '18px', fontWeight: 800, letterSpacing: '-0.3px', color: 'var(--text-primary)' }}>
                   Student OS

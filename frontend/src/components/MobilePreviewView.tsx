@@ -11,11 +11,11 @@ import {
   Network,
   Code,
   Compass,
-  Zap,
   ArrowRight,
   ChevronRight,
 } from 'lucide-react';
 import { UserProfile, Subject, ScheduleItem } from '../types';
+import { BrandLogo } from './BrandLogo';
 
 interface MobilePreviewViewProps {
   user: UserProfile;
@@ -119,20 +119,7 @@ export const MobilePreviewView: React.FC<MobilePreviewViewProps> = ({
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <div
-              style={{
-                width: '28px',
-                height: '28px',
-                borderRadius: '8px',
-                backgroundColor: 'var(--dark-pill-bg)',
-                color: '#FFFFFF',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              <Zap size={14} fill="#FFB800" stroke="#FFB800" />
-            </div>
+            <BrandLogo size={28} borderRadius={8} />
             <span style={{ fontSize: '15px', fontWeight: 800, color: 'var(--text-primary)' }}>
               Student OS
             </span>

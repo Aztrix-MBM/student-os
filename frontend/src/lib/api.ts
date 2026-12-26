@@ -21,7 +21,44 @@ export interface UserAuthResponse {
   updated_at: string;
 }
 
-export const API_BASE_URL = import.meta.env.VITE_API_URL || '';
+export const API_BASE_URL = (import.meta.env.VITE_API_URL || '').trim().replace(/\/+$/, '');
+
+function isRemoteProductionHost(): boolean {
+  if (typeof window === 'undefined') return false;
+  const host = window.location.hostname;
+  return host !== 'localhost' && host !== '127.0.0.1';
+}
+
+function getUnreachableServerError(): string {
+  const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
+  if (offline) {
+    return 'You appear to be offline. Please check your internet connection.';
+  }
+  if (isRemoteProductionHost() && !API_BASE_URL) {
+    return 'Backend API URL (VITE_API_URL) is not configured for this deployment.';
+  }
+  return 'Unable to reach the server right now. Please try again in a few seconds.';
+}
+
+async function fetchAuthWithRetry(path: string, init: RequestInit): Promise<Response> {
+  const url = `${API_BASE_URL}${path}`;
+  try {
+    const response = await fetch(url, init);
+    if (response.status >= 502 && response.status <= 504 && API_BASE_URL) {
+      await new Promise((r) => setTimeout(r, 2500));
+      return await fetch(url, init);
+    }
+    return response;
+  } catch (err) {
+    // Retry once if a cold-starting remote backend (e.g. Render free tier) dropped the first connection
+    if (API_BASE_URL) {
+      await fetch(`${API_BASE_URL}/api/health`, { method: 'GET' }).catch(() => null);
+      await new Promise((r) => setTimeout(r, 2000));
+      return await fetch(url, init);
+    }
+    throw err;
+  }
+}
 
 /**
  * Helper to build auth headers.
@@ -90,7 +127,7 @@ export async function registerUser(
   dailyStudyMinutes: number = 180
 ): Promise<{ ok: boolean; user?: UserAuthResponse; error?: string }> {
   try {
-    const response = await fetch(`${API_BASE_URL}/api/auth/register`, {
+    const response = await fetchAuthWithRetry('/api/auth/register', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -107,6 +144,12 @@ export async function registerUser(
 
     const data = await response.json().catch(() => null);
     if (!response.ok) {
+      if (!data && isRemoteProductionHost() && !API_BASE_URL) {
+        return {
+          ok: false,
+          error: 'Backend API URL (VITE_API_URL) is not configured for this deployment.',
+        };
+      }
       return { ok: false, error: extractApiError(data, 'Registration failed.') };
     }
 
@@ -115,13 +158,11 @@ export async function registerUser(
     }
 
     return { ok: true, user: data?.user };
-  } catch {
-    const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
+  } catch (err) {
+    console.warn('Register request failed:', err);
     return {
       ok: false,
-      error: offline
-        ? 'You appear to be offline. Please check your internet connection.'
-        : 'Unable to reach the server right now. Please try again in a few seconds.',
+      error: getUnreachableServerError(),
     };
   }
 }
@@ -134,7 +175,7 @@ export async function loginUser(
   password: string
 ): Promise<{ ok: boolean; user?: UserAuthResponse; error?: string }> {
   try {
-    const response = await fetch(`${API_BASE_URL}/api/auth/login`, {
+    const response = await fetchAuthWithRetry('/api/auth/login', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -146,6 +187,12 @@ export async function loginUser(
 
     const data = await response.json().catch(() => null);
     if (!response.ok) {
+      if (!data && isRemoteProductionHost() && !API_BASE_URL) {
+        return {
+          ok: false,
+          error: 'Backend API URL (VITE_API_URL) is not configured for this deployment.',
+        };
+      }
       return { ok: false, error: extractApiError(data, 'Invalid email or password.') };
     }
 
@@ -154,13 +201,11 @@ export async function loginUser(
     }
 
     return { ok: true, user: data?.user };
-  } catch {
-    const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
+  } catch (err) {
+    console.warn('Login request failed:', err);
     return {
       ok: false,
-      error: offline
-        ? 'You appear to be offline. Please check your internet connection.'
-        : 'Unable to reach the server right now. Please try again in a few seconds.',
+      error: getUnreachableServerError(),
     };
   }
 }
@@ -172,7 +217,7 @@ export async function requestPasswordReset(email: string): Promise<{
   error?: string;
 }> {
   try {
-    const res = await fetch(`${API_BASE_URL}/api/auth/forgot-password`, {
+    const res = await fetchAuthWithRetry('/api/auth/forgot-password', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
       body: JSON.stringify({ email }),
@@ -186,8 +231,9 @@ export async function requestPasswordReset(email: string): Promise<{
       emailConfigured: Boolean(data?.email_configured),
       message: data?.message,
     };
-  } catch {
-    return { ok: false, error: 'Unable to reach the server right now. Please try again shortly.' };
+  } catch (err) {
+    console.warn('Forgot password request failed:', err);
+    return { ok: false, error: getUnreachableServerError() };
   }
 }
 
@@ -197,7 +243,7 @@ export async function resetPassword(payload: {
   new_password: string;
 }): Promise<{ ok: boolean; message?: string; error?: string }> {
   try {
-    const res = await fetch(`${API_BASE_URL}/api/auth/reset-password`, {
+    const res = await fetchAuthWithRetry('/api/auth/reset-password', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
       body: JSON.stringify(payload),
@@ -207,8 +253,9 @@ export async function resetPassword(payload: {
       return { ok: false, error: extractApiError(data, 'Password reset failed.') };
     }
     return { ok: true, message: data?.message || 'Password reset successful!' };
-  } catch {
-    return { ok: false, error: 'Unable to reach the server right now. Please try again shortly.' };
+  } catch (err) {
+    console.warn('Reset password request failed:', err);
+    return { ok: false, error: getUnreachableServerError() };
   }
 }
 

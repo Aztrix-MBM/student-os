@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import { Zap, Lock, Mail, User, ArrowRight, AlertCircle } from 'lucide-react';
+import { Lock, Mail, User, ArrowRight, AlertCircle } from 'lucide-react';
 import { ScreenView } from '../types';
 import { registerUser, UserAuthResponse } from '../lib/api';
+import { BrandLogo } from './BrandLogo';
 
 interface SignUpPageProps {
   onNavigate: (view: ScreenView) => void;
@@ -72,22 +73,14 @@ export const SignUpPage: React.FC<SignUpPageProps> = ({ onNavigate, onSignUpSucc
         }}
       >
         {/* Brand Icon */}
-        <div
+        <BrandLogo
+          size={62}
+          borderRadius={16}
           style={{
-            width: '54px',
-            height: '54px',
-            borderRadius: '16px',
-            backgroundColor: 'var(--dark-pill-bg)',
-            color: '#FFFFFF',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
             margin: '0 auto 14px auto',
             boxShadow: '4px 6px 16px rgba(0, 0, 0, 0.25)',
           }}
-        >
-          <Zap size={26} fill="#FFB800" stroke="#FFB800" />
-        </div>
+        />
 
         <h2 style={{ fontSize: '22px', fontWeight: 800, color: 'var(--text-primary)', marginBottom: '4px' }}>
           Create Your Account

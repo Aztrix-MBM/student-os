@@ -1,6 +1,7 @@
 import React from 'react';
-import { ArrowRight, BookOpen, CheckSquare, Calendar, Award, Zap } from 'lucide-react';
+import { ArrowRight, BookOpen, CheckSquare, Calendar, Award } from 'lucide-react';
 import { ScreenView } from '../types';
+import { BrandLogo } from '../components/BrandLogo';
 
 interface LandingPageProps {
   onNavigate: (view: ScreenView) => void;
@@ -21,21 +22,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-          <div
-            style={{
-              width: '36px',
-              height: '36px',
-              borderRadius: '12px',
-              backgroundColor: 'var(--dark-pill-bg)',
-              color: '#FFFFFF',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              boxShadow: '3px 4px 10px rgba(0, 0, 0, 0.25)',
-            }}
-          >
-            <Zap size={18} fill="#FFB800" stroke="#FFB800" />
-          </div>
+          <BrandLogo size={36} borderRadius={12} style={{ boxShadow: '3px 4px 10px rgba(0, 0, 0, 0.25)' }} />
           <span style={{ fontSize: '18px', fontWeight: 800, color: 'var(--text-primary)', letterSpacing: '-0.3px' }}>
             Student OS
           </span>

@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import { Zap, Eye, EyeOff, Lock, Mail, ArrowRight, AlertCircle, KeyRound, ArrowLeft, CheckCircle2 } from 'lucide-react';
+import { Eye, EyeOff, Lock, Mail, ArrowRight, AlertCircle, KeyRound, ArrowLeft, CheckCircle2 } from 'lucide-react';
 import { ScreenView } from '../types';
 import { loginUser, requestPasswordReset, resetPassword, UserAuthResponse } from '../lib/api';
+import { BrandLogo } from './BrandLogo';
 
 interface LoginPageProps {
   onNavigate: (view: ScreenView) => void;
@@ -131,22 +132,14 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onNavigate, onLoginSuccess
         }}
       >
         {/* Brand Icon */}
-        <div
+        <BrandLogo
+          size={64}
+          borderRadius={18}
           style={{
-            width: '56px',
-            height: '56px',
-            borderRadius: '18px',
-            backgroundColor: 'var(--dark-pill-bg)',
-            color: '#FFFFFF',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
             margin: '0 auto 16px auto',
             boxShadow: '4px 6px 16px rgba(0, 0, 0, 0.25)',
           }}
-        >
-          <Zap size={28} fill="#FFB800" stroke="#FFB800" />
-        </div>
+        />
 
         <h2 style={{ fontSize: '24px', fontWeight: 800, color: 'var(--text-primary)', marginBottom: '4px' }}>
           Student OS

@@ -1,11 +1,12 @@
 // Student OS Service Worker (Phase 8 & 9 Resilient PWA)
 // Increment version to bust previous cache and activate responsive updates immediately
-const CACHE_NAME = 'student-os-cache-v3';
+const CACHE_NAME = 'student-os-cache-v4';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
   '/manifest.json',
-  '/favicon.svg',
+  '/logo-64.png',
+  '/logo-192.png',
   '/clay_mountain_banner.jpg',
   '/clay_study_desk.jpg',
 ];
@@ -117,8 +118,8 @@ self.addEventListener('push', (event) => {
   let payload = {
     title: 'Student OS — Daily Study Alert',
     body: 'Your personalized study plan is ready. Tap to view today’s priorities!',
-    icon: '/favicon.svg',
-    badge: '/favicon.svg',
+    icon: '/logo-192.png',
+    badge: '/logo-192.png',
     data: { url: '/' },
   };
 
@@ -135,8 +136,8 @@ self.addEventListener('push', (event) => {
   event.waitUntil(
     self.registration.showNotification(payload.title, {
       body: payload.body,
-      icon: payload.icon || '/favicon.svg',
-      badge: payload.badge || '/favicon.svg',
+      icon: payload.icon || '/logo-192.png',
+      badge: payload.badge || '/logo-192.png',
       tag: 'student-os-notification',
       renotify: true,
       data: payload.data || { url: '/' },

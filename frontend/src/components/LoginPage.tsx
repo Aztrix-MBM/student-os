@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
-import { Eye, EyeOff, Lock, Mail, ArrowRight, AlertCircle, KeyRound, ArrowLeft, CheckCircle2 } from 'lucide-react';
+import { Mail, ArrowRight, AlertCircle, KeyRound, ArrowLeft, CheckCircle2 } from 'lucide-react';
 import { ScreenView } from '../types';
 import { loginUser, requestPasswordReset, resetPassword, UserAuthResponse } from '../lib/api';
 import { BrandLogo } from './BrandLogo';
+import { PasswordInput } from './PasswordInput';
 
 interface LoginPageProps {
   onNavigate: (view: ScreenView) => void;
@@ -12,7 +13,6 @@ interface LoginPageProps {
 export const LoginPage: React.FC<LoginPageProps> = ({ onNavigate, onLoginSuccess }) => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [infoMessage, setInfoMessage] = useState<string | null>(null);
@@ -277,36 +277,26 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onNavigate, onLoginSuccess
                 <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '6px' }}>
                   New Password
                 </label>
-                <div style={{ position: 'relative' }}>
-                  <Lock size={17} style={{ position: 'absolute', left: '14px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
-                  <input
-                    type="password"
-                    required
-                    value={newPassword}
-                    onChange={(e) => setNewPassword(e.target.value)}
-                    placeholder="Minimum 8 characters"
-                    className="clay-input"
-                    style={{ paddingLeft: '40px' }}
-                  />
-                </div>
+                <PasswordInput
+                  required
+                  value={newPassword}
+                  onChange={setNewPassword}
+                  placeholder="Minimum 8 characters"
+                  autoComplete="new-password"
+                />
               </div>
 
               <div>
                 <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '6px' }}>
                   Confirm New Password
                 </label>
-                <div style={{ position: 'relative' }}>
-                  <Lock size={17} style={{ position: 'absolute', left: '14px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
-                  <input
-                    type="password"
-                    required
-                    value={confirmNewPassword}
-                    onChange={(e) => setConfirmNewPassword(e.target.value)}
-                    placeholder="Re-enter new password"
-                    className="clay-input"
-                    style={{ paddingLeft: '40px' }}
-                  />
-                </div>
+                <PasswordInput
+                  required
+                  value={confirmNewPassword}
+                  onChange={setConfirmNewPassword}
+                  placeholder="Re-enter new password"
+                  autoComplete="new-password"
+                />
               </div>
 
               <button
@@ -358,35 +348,13 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onNavigate, onLoginSuccess
               <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '6px' }}>
                 Password
               </label>
-              <div style={{ position: 'relative' }}>
-                <Lock size={17} style={{ position: 'absolute', left: '14px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
-                <input
-                  type={showPassword ? 'text' : 'password'}
-                  required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Enter your password"
-                  className="clay-input"
-                  style={{ paddingLeft: '40px', paddingRight: '40px' }}
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  style={{
-                    position: 'absolute',
-                    right: '12px',
-                    top: '50%',
-                    transform: 'translateY(-50%)',
-                    background: 'none',
-                    border: 'none',
-                    color: 'var(--text-muted)',
-                    cursor: 'pointer',
-                    padding: '4px',
-                  }}
-                >
-                  {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-                </button>
-              </div>
+              <PasswordInput
+                required
+                value={password}
+                onChange={setPassword}
+                placeholder="Enter your password"
+                autoComplete="current-password"
+              />
             </div>
 
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '13px', marginTop: '2px' }}>

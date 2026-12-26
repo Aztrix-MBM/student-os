@@ -74,7 +74,7 @@ git push -u origin master
    - **Root Directory:** `backend`
    - **Runtime:** `Python 3`
    - **Build Command:** `pip install -r requirements.txt`
-   - **Start Command:** `uvicorn app.main:app --host 0.0.0.0 --port $PORT`
+   - **Start Command:** `alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port $PORT`
    - **Instance Type:** `Free`
 5. Scroll down to **Environment Variables** and add:
    - `DATABASE_URL` = Your Supabase URI from Step 3

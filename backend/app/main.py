@@ -1,3 +1,4 @@
+import logging
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request, status
 from fastapi.middleware.cors import CORSMiddleware
@@ -84,12 +85,16 @@ async def security_headers_middleware(request, call_next):
 
 @app.exception_handler(SQLAlchemyError)
 async def sqlalchemy_exception_handler(request: Request, exc: SQLAlchemyError):
-    """Return CORS-compatible 503 JSON when database connection is unavailable/paused."""
+    """Return CORS-compatible 503 JSON when database connection or schema fails."""
+    logging.getLogger("uvicorn.error").error("Database error on %s: %s", request.url.path, exc)
+    err_text = str(exc).lower()
+    if "does not exist" in err_text or "no such table" in err_text:
+        detail = "Database tables are not initialized yet. Please run 'alembic upgrade head' on the server."
+    else:
+        detail = "Database is temporarily unavailable (it may be paused or restarting). Please try again shortly."
     return JSONResponse(
         status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-        content={
-            "detail": "Database is temporarily unavailable (it may be paused or restarting). Please try again shortly."
-        },
+        content={"detail": detail},
     )
 
 

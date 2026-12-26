@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
-import { Lock, Mail, User, ArrowRight, AlertCircle } from 'lucide-react';
+import { Mail, User, ArrowRight, AlertCircle } from 'lucide-react';
 import { ScreenView } from '../types';
 import { registerUser, UserAuthResponse } from '../lib/api';
 import { BrandLogo } from './BrandLogo';
+import { PasswordInput } from './PasswordInput';
 
 interface SignUpPageProps {
   onNavigate: (view: ScreenView) => void;
@@ -152,36 +153,26 @@ export const SignUpPage: React.FC<SignUpPageProps> = ({ onNavigate, onSignUpSucc
             <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '5px' }}>
               Password
             </label>
-            <div style={{ position: 'relative' }}>
-              <Lock size={17} style={{ position: 'absolute', left: '14px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
-              <input
-                type="password"
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="Minimum 8 characters"
-                className="clay-input"
-                style={{ paddingLeft: '40px' }}
-              />
-            </div>
+            <PasswordInput
+              required
+              value={password}
+              onChange={setPassword}
+              placeholder="Minimum 8 characters"
+              autoComplete="new-password"
+            />
           </div>
 
           <div>
             <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '5px' }}>
               Confirm Password
             </label>
-            <div style={{ position: 'relative' }}>
-              <Lock size={17} style={{ position: 'absolute', left: '14px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
-              <input
-                type="password"
-                required
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-                placeholder="Confirm your password"
-                className="clay-input"
-                style={{ paddingLeft: '40px' }}
-              />
-            </div>
+            <PasswordInput
+              required
+              value={confirmPassword}
+              onChange={setConfirmPassword}
+              placeholder="Confirm your password"
+              autoComplete="new-password"
+            />
           </div>
 
           <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', fontSize: '13px', color: 'var(--text-secondary)', marginTop: '4px' }}>

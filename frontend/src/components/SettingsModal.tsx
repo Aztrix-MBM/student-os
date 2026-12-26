@@ -17,6 +17,7 @@ import {
   Lock,
 } from 'lucide-react';
 import { UserProfile } from '../types';
+import { PasswordInput } from './PasswordInput';
 import {
   fetchNotificationPreferences,
   updateNotificationPreferences,
@@ -755,30 +756,33 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   </div>
                 </div>
 
-                <input
-                  type="password"
+                <PasswordInput
                   value={curPwForChange}
-                  onChange={(e) => setCurPwForChange(e.target.value)}
+                  onChange={setCurPwForChange}
                   placeholder="Current password"
-                  className="clay-input"
-                  style={{ height: '38px', fontSize: '13px' }}
+                  showLockIcon={false}
+                  iconSize={15}
+                  inputStyle={{ height: '38px', fontSize: '13px' }}
+                  autoComplete="current-password"
                 />
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
-                  <input
-                    type="password"
+                  <PasswordInput
                     value={newPwForChange}
-                    onChange={(e) => setNewPwForChange(e.target.value)}
+                    onChange={setNewPwForChange}
                     placeholder="New password (min 8 chars)"
-                    className="clay-input"
-                    style={{ height: '38px', fontSize: '13px' }}
+                    showLockIcon={false}
+                    iconSize={15}
+                    inputStyle={{ height: '38px', fontSize: '13px' }}
+                    autoComplete="new-password"
                   />
-                  <input
-                    type="password"
+                  <PasswordInput
                     value={confirmPwForChange}
-                    onChange={(e) => setConfirmPwForChange(e.target.value)}
+                    onChange={setConfirmPwForChange}
                     placeholder="Confirm new password"
-                    className="clay-input"
-                    style={{ height: '38px', fontSize: '13px' }}
+                    showLockIcon={false}
+                    iconSize={15}
+                    inputStyle={{ height: '38px', fontSize: '13px' }}
+                    autoComplete="new-password"
                   />
                 </div>
 
